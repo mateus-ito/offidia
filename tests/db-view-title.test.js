@@ -1,0 +1,41 @@
+// 데이터베이스 제목은 인라인 · 링크된 보기의 탭마다 따로 숨긴다.
+const { boot, full, ok } = require('./lib/db-full-env')
+;(async () => {
+  const t = await boot()
+  const { page } = t
+  const doc = full()
+  doc.pages.find((p) => p.id === 'H').blocks.push({ id: 'link', type: 'database', db: 'D', views: [
+    { id: 'month', name: 'Month', type: 'table' }, { id: 'all', name: 'All', type: 'list' }
+  ] })
+  await t.load(doc, '#p/H')
+  const linked = page.locator('.db[data-lk="link"]')
+  const inline = page.locator('.db.inline:not(.linked)')
+  const toggle = page.getByRole('checkbox', { name: '데이터베이스 제목 보이기' })
+  const layout = async (db) => {
+    await db.locator('.db-tools .db-more').click()
+    await page.click('.vsetting[data-setting="layout"]')
+  }
+  await layout(linked)
+  ok(await toggle.isChecked(), 'existing views show the title by default')
+  await toggle.uncheck()
+  await page.keyboard.press('Escape')
+  ok(!await linked.locator('.db-head').count() && await linked.locator('.db-full').isVisible(), 'hiding the heading keeps the full-page link')
+  ok(await inline.locator('input.db-title').inputValue() === 'Tasks', 'the source title is unchanged')
+  await linked.locator('[data-view="all"]').click()
+  ok(await linked.locator('.db-linked-title').isVisible(), 'other tabs keep their title')
+  await linked.locator('[data-view="month"]').click()
+  await layout(inline)
+  await toggle.uncheck()
+  await page.keyboard.press('Escape')
+  await t.load(await t.doc(), '#p/H', 'view')
+  ok(await page.locator('.db.inline').count() === 2 && !await page.locator('.db-head').count(), 'both choices survive reloading in read mode')
+  await page.evaluate(() => offidia.setMode('edit'))
+  await layout(linked)
+  await toggle.check()
+  ok(await linked.locator('.db-linked-title').getAttribute('href') === '#p/D', 'showing the title restores the source link')
+  await page.keyboard.press('Escape')
+  await linked.locator('.db-full').click()
+  await layout(page.locator('.db:not(.inline)'))
+  ok(!await toggle.count(), 'full-page databases have no inline title setting')
+  await t.done()
+})().catch((e) => { console.log('FAIL', e); process.exit(1) })

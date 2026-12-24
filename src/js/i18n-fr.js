@@ -1899,6 +1899,7 @@ I18N.fr = {
   '미리보기': 'Aperçu',
   '페이지 커버 · 내용': 'Couverture de la page · contenu',
   '카드 크기': 'Taille des cartes',
+  '데이터베이스 제목 보이기': 'Afficher le titre de la base de données',
   '보기 이름': 'Nom de la vue',
   '데이터 소스 설정': 'Paramètres de la source de données',
   '자동화': 'Automatisations',

@@ -1902,6 +1902,7 @@ I18N.es = {
   '미리보기': 'Vista previa',
   '페이지 커버 · 내용': 'Portada de la página · contenido',
   '카드 크기': 'Tamaño de las tarjetas',
+  '데이터베이스 제목 보이기': 'Mostrar el título de la base de datos',
   '보기 이름': 'Nombre de la vista',
   '데이터 소스 설정': 'Configuración del origen de datos',
   '자동화': 'Automatizaciones',
