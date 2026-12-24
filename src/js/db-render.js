@@ -14,7 +14,7 @@ function renderDb(dbp, opts = {}) {
   root._opts = opts
   if (viewLocked(dbp.id, view.id)) root.classList.add('locked')
   tagDbRoot(root, opts, view)
-  if (opts.inline) {
+  if (opts.inline && view.showDbTitle !== false) {
     const head = h('div', { class: 'db-head' })
     if (opts.lk) head.append(linkedTitle(dbp))
     else if (edit && !dbLocked(dbp.id)) {

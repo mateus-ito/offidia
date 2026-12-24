@@ -1901,6 +1901,7 @@ I18N.en = {
   '미리보기': 'Preview',
   '페이지 커버 · 내용': 'Page cover · content',
   '카드 크기': 'Card size',
+  '데이터베이스 제목 보이기': 'Show database title',
   '보기 이름': 'View name',
   '데이터 소스 설정': 'Data source settings',
   '자동화': 'Automations',

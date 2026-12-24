@@ -1018,7 +1018,13 @@ function openViewSettings(dbId, viewId, anchor, initialSection = '') {
         const ds = dbp.db.props.filter((p) => p.type === 'date')
         box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, tt('날짜 기준')), popSel(ds.map((p) => [p.id, p.name]), view.date, (d) => popCommit(() => { viewOf(dbId, viewId).date = d }))))
       }
-      if (inlineDb && LOAD_DEFAULT[view.type]) box.append(loadLimitRow(dbId, viewId)) // 노션처럼 페이지 안에 넣은 데이터베이스에서만(전체 페이지는 모두 그린다)
+      if (inlineDb) {
+        box.append(setToggle(tt('데이터베이스 제목 보이기'), view.showDbTitle !== false, (show) => popCommit(() => {
+          const v = viewOf(dbId, viewId)
+          if (show) delete v.showDbTitle; else v.showDbTitle = false
+        })))
+        if (LOAD_DEFAULT[view.type]) box.append(loadLimitRow(dbId, viewId))
+      }
       box.append(openModeRow(dbId, viewId))
       viewSettingsExtra(box, dbId, viewId)
       return box

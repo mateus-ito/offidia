@@ -14,13 +14,13 @@
 .tl-row.sel .tl-barx{box-shadow:0 0 0 2px var(--accent)}
 /* 카드·목록 항목·피드 카드의 ⋯ 단추(행 메뉴): 마우스를 올렸을 때만, 터치 화면에서는 늘 */
 .db-card,.db-gcard,.db-li,.db-fcard{position:relative}
-.db-more{position:absolute;top:6px;inset-inline-end:6px;z-index:1;display:none;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:var(--bg);color:var(--muted);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(15,15,15,.08);cursor:pointer}
-.db-more svg{width:16px;height:16px}
-.db-more:hover{background:linear-gradient(var(--hover),var(--hover)),var(--bg);color:var(--fg)}
+[data-row]>.db-more{position:absolute;top:6px;inset-inline-end:6px;z-index:1;display:none;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:var(--bg);color:var(--muted);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(15,15,15,.08);cursor:pointer}
+[data-row]>.db-more svg{width:16px;height:16px}
+[data-row]>.db-more:hover{background:linear-gradient(var(--hover),var(--hover)),var(--bg);color:var(--fg)}
 .db-li>.db-more{top:50%;translate:0 -50%}
 .db-fcard>.db-more{top:10px;inset-inline-end:10px}
-.db-card:hover>.db-more,.db-gcard:hover>.db-more,.db-li:hover>.db-more,.db-fcard:hover>.db-more,.db-more:focus-visible{display:grid}
-@media (hover:none){.db-more{display:grid}}
+.db-card:hover>.db-more,.db-gcard:hover>.db-more,.db-li:hover>.db-more,.db-fcard:hover>.db-more,[data-row]>.db-more:focus-visible{display:grid}
+@media (hover:none){[data-row]>.db-more{display:grid}}
 .db-table.selable .db-gh{padding-inline-start:48px}
 .db-table.selable .db-grp.sub>.db-gh{padding-inline-start:66px}
 .db-table.selable .db-grp :is(.db-add-row,.db-load-row){margin-inline-start:48px;inset-inline-start:48px}
