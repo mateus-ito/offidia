@@ -144,6 +144,7 @@ function M.open(file, id, seed)
   install(buf, data)
   bo.undolevels = undo
   bo.filetype = "markdown"
+  require("offidia.links").attach(buf, { cli, "nvim" }, file)
   api.nvim_create_autocmd("BufWriteCmd", {
     buffer = buf,
     callback = function()
@@ -153,7 +154,6 @@ function M.open(file, id, seed)
       install(buf, result)
       stamps[file] = nil
       refresh()
-      vim.notify("Offidia saved")
     end,
   })
   api.nvim_create_autocmd("BufReadCmd", {

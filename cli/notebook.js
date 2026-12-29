@@ -61,7 +61,7 @@ export function prepare(notebook, page, adding = false) {
       doc.pages.push(page)
     }
     // Recompute linked filters and repeated columns before committing a table edit.
-    const text = rows.length ? draft(page, db, doc).text : input
+    const text = rows.length || !input.trim() ? draft(page, db, doc).text : input
     return { version: save(), text }
   }
   return { text: editor.text, write }

@@ -54,7 +54,7 @@ function main() {
     for (const p of current.notebook.doc.pages) console.log(printable(p.id) + '\t' + printable(p.title || '(untitled)'))
     return
   }
-  if (command && !picking) return console.log(edit(current.notebook, command === 'add', ref, values.parent))
+  if (command && !picking) return edit(current.notebook, command === 'add', ref, values.parent)
 
   const respond = item => fs.writeFileSync(ref, JSON.stringify(item), { flag: 'wx', mode: 0o600 })
   let status = ''
@@ -141,16 +141,15 @@ function edit(notebook, adding, ref, parentId) {
       keep = fs.existsSync(recovery)
       if (keep) throw Error('Uncommitted changes after a failed write')
       if (result.status !== 0) throw Error('Editor exited. Previous writes remain saved')
-      return JSON.parse(fs.readFileSync(state, 'utf8')).saved ? 'Saved' : 'No changes'
+      return
     }
     // Editors that ignore Neovim startup commands still commit once on exit.
     const input = fs.readFileSync(file, 'utf8')
     keep = input !== editor.text || (adding && fs.statSync(file, { bigint: true }).mtimeNs !== stamp)
     if (result.status !== 0) throw Error('Editor exited without committing')
-    if (!keep) return 'No changes'
-    const written = editor.write(input)
+    if (!keep) return
+    editor.write(input)
     keep = false
-    return written ? 'Saved ' + printable(page.id) : 'No changes'
   } finally {
     if (keep) console.error('Draft kept at ' + (fs.existsSync(recovery) ? recovery : file))
     else fs.rmSync(dir, { recursive: true, force: true })

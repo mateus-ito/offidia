@@ -26,10 +26,9 @@ function run() {
   let text = editor.text
   if (writing) {
     const result = editor.write(input)
-    text = result?.text ?? input
+    text = result?.text ?? (input.trim() ? input : editor.text)
     if (result) {
       session.version = result.version
-      session.saved = true
       delete session.seed
     }
   }

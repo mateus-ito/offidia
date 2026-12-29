@@ -9,6 +9,7 @@ export function draft(page, db, doc) {
     return {
       text: table.text + '\n',
       apply(input) {
+        if (!input.trim()) return [] // Restore the table instead of deleting rows.
         const changes = new Map()
         table.read(input.replace(/\r\n/g, '\n').trimEnd().split('\n'), changes)
         return applyCells(changes)
@@ -28,6 +29,11 @@ export function draft(page, db, doc) {
   const content = markdown(page.blocks, doc)
   const text = '---\n' + YAML.stringify(meta, { lineWidth: 0 }) + '---\n\n' + content.body + '\n'
   function apply(input) {
+    if (!input.trim()) {
+      // A blank write clears ordinary content without deleting protected structures.
+      page.blocks = content.protectedBlocks
+      return []
+    }
     const match = input.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---(?:\n|$)([\s\S]*)$/)
     if (!match) throw Error('Expected YAML frontmatter between --- lines')
     const data = YAML.parse(match[1], { maxAliasCount: 0 })

@@ -112,6 +112,14 @@ offidia add "Packing" --parent "Trip plan"
 offidia edit "Packing"
 ```
 
+## Linking pages
+
+In Insert mode type `[[` to search the current notebook by page title or parent path.
+Type a few letters to narrow the results. Use the arrow keys, Tab / Shift-Tab or
+Ctrl-N / Ctrl-P to choose a result. Enter inserts a Markdown link such as
+`[Meeting notes](#p/p-123)` at the cursor. Esc cancels. The link uses the page ID,
+so two pages with the same title can point to different destinations.
+
 ## Editing
 
 ```markdown
@@ -174,6 +182,11 @@ Use ISO date strings, YAML lists for multi-select, and `null` to clear a propert
 Other fields stay in the notebook. Creating rows assigns auto IDs but skips browser templates and automations.
 
 ## Saving and recovery
+
+Successful saves are silent. A completely blank buffer restores the page frontmatter,
+including existing properties. It clears editable text and preserves protected blocks
+and tables. A blank database buffer restores its rows. Nonempty notes still require
+valid frontmatter.
 
 Every successful `:w` or `:wq` writes immediately. `:q!` and `:cq` cannot undo earlier writes.
 If validation fails, correct the buffer and retry `:w`. If the notebook changed on disk, the

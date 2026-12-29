@@ -256,5 +256,5 @@ export function markdown(blocks, doc = { pages: [] }) {
     return result
   }
   const body = display.join('\n')
-  return { body, read }
+  return { body, read, protectedBlocks: groups.filter((_, i) => typeof before[i] === 'symbol').flat() }
 }

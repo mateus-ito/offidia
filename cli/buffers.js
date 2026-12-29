@@ -21,8 +21,23 @@ function buffer(book, { id, seed, input, base }) {
   return { text: editor.text, version, title: page.title }
 }
 
-export function bufferRequest({ file, pages }) {
+function linkTargets(pages) {
+  const byId = new Map(pages.map(p => [p.id, p]))
+  return pages.map(page => {
+    const names = [], seen = new Set()
+    for (let p = page; p && !seen.has(p.id); p = byId.get(p.parent)) {
+      seen.add(p.id)
+      names.push(p.title?.replace(/\s+/g, ' ').trim() || '(untitled)')
+    }
+    const label = names[0].replace(/[\\[\]*_`<>~]/g, '\\$&')
+    const id = encodeURIComponent(page.id).replaceAll('(', '%28').replaceAll(')', '%29')
+    return { path: names.reverse().join(' / '), link: '[' + label + '](#p/' + id + ')' }
+  })
+}
+
+export function bufferRequest({ file, pages, links }) {
   const book = open(file)
+  if (links) return linkTargets(book.doc.pages)
   if (!pages.length || (pages.length > 1 && pages.some(p => p.input !== undefined)))
     throw Error('Write one page at a time')
   return pages.map(page => {

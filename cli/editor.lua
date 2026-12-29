@@ -46,7 +46,6 @@ api.nvim_create_autocmd('BufWriteCmd', {
       saved = input
       vim.bo[buf].modified = false
     end
-    vim.notify('Offidia saved')
   end,
 })
 
@@ -76,3 +75,7 @@ for _, key in ipairs({ 'gf', '<CR>' }) do
 end
 vim.keymap.set('n', '<BS>', function() navigate(true) end, { buffer = buf, desc = 'Back to Offidia table' })
 vim.fn.writefile({}, dir .. '/live')
+
+local root = vim.fs.dirname(vim.env.OFFIDIA_LUA)
+local links = dofile(root .. '/lua/offidia/links.lua')
+links.attach(buf, { vim.env.OFFIDIA_NODE, root .. '/offidia.js', 'nvim' }, session.file)

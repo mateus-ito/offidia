@@ -424,3 +424,31 @@ test('both pickers use the terminal palette and respect NO_COLOR', t => {
     assert.doesNotMatch(rows, NO_COLOR ? /\x1b/ : /\x1b\[(?:38|48);/)
   }
 })
+
+test('blank writes retain page metadata and protected content, and reject malformed frontmatter', t => {
+  const row = { ...page, icon: '🌲', tags: ['keep'], props: { hours: 4 } }
+  const { run, doc } = fixture(t, { pages: [row] })
+  const result = run(['edit', 'p1'], "fs.writeFileSync(file, '   ')")
+  assert.equal(result.status, 0, result.stderr)
+  const { updated, ...rest } = doc().pages[0]
+  assert.ok(updated)
+  assert.deepEqual(rest, { ...row, blocks: [page.blocks[1]] })
+  assert.equal(run(['edit', 'p1'], "fs.writeFileSync(file, '---\\nbroken')").status, 1)
+})
+
+test('standalone Neovim restores frontmatter, inserts a fuzzy page link and saves quietly', t => {
+  const run = neovim(t, ['add', 'New page'], {}, `
+    vim.notify = function(msg) error('unexpected notification: ' .. msg) end
+    vim.cmd('%delete _')
+    vim.cmd.write()
+    assert(vim.fn.getline(2) == 'title: New page')
+    assert(disk():find('New page'))
+    vim.api.nvim_feedkeys(vim.keycode("GASee [[Nts<CR>.<Esc>"), "mx", false)
+    assert(vim.fn.getline('$') == "See [Notes](#p/p1).", vim.fn.getline('$'))
+    vim.cmd.write()
+  `)
+  if (!run) return
+  assert.equal(run.result.status, 0, run.result.stderr)
+  assert.equal(run.result.stdout, '')
+  assert.equal(run.doc().pages[1].blocks[0].html, 'See <a href="#p/p1">Notes</a>.')
+})
