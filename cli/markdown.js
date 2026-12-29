@@ -14,12 +14,13 @@ function lineBlock(line) {
   const b = spaces ? { indent: spaces / 2 } : {}
   let text = line.slice(spaces)
   if (text === '---') return { ...b, type: 'divider' }
-  const prefix = text.match(/^(#{1,3}|[-+*] \[[ xX]\]|[-+*]|\d+\.|>) /)
+  const prefix = text.match(/^(#{1,3}|[-+*] \[[ xX]\]|[-+*]|\d+\.|> \[!note\]|>) /)
   if (!prefix) b.type = 'p'
   else {
     const mark = prefix[1]
     text = text.slice(prefix[0].length)
     if (mark.startsWith('#')) b.type = 'h' + mark.length
+    else if (mark === '> [!note]') b.type = 'callout'
     else if (mark === '>') b.type = 'quote'
     else if (mark.includes('[')) {
       b.type = 'todo'
@@ -30,8 +31,7 @@ function lineBlock(line) {
   return b
 }
 
-function render(b, i) {
-  const marker = '<!-- offidia:' + (i + 1) + ' ' + b.type + ' -->'
+function editable(b) {
   if (b.type === 'divider' && !b.indent) return '---'
   if (b.type === 'code' && !b.indent && !/\s|`/.test(b.lang || '')) {
     let size = 3
@@ -39,26 +39,112 @@ function render(b, i) {
     const fence = '`'.repeat(size)
     return fence + (b.lang || '') + '\n' + b.text + '\n' + fence
   }
-  const prefixes = { p: '', h1: '# ', h2: '## ', h3: '### ', quote: '> ', bullet: '- ', number: '1. ', todo: b.checked ? '- [x] ' : '- [ ] ' }
-  if (!Object.hasOwn(prefixes, b.type) || !b.html || /<(?!\/?(?:b|i|s|code|a)(?:>| href="[^"]*">))/.test(b.html)) return marker
+  const prefixes = { p: '', h1: '# ', h2: '## ', h3: '### ', quote: '> ', callout: '> [!note] ', bullet: '- ', number: '1. ', todo: b.checked ? '- [x] ' : '- [ ] ' }
+  if (!Object.hasOwn(prefixes, b.type) || !b.html || /<(?!\/?(?:b|i|s|code|a)(?:>| href="[^"]*">))/.test(b.html)) return null
   const line = '  '.repeat(b.indent || 0) + prefixes[b.type] + down.turndown(b.html)
-  if (line.includes('\n') || /^`{3}/.test(line)) return marker
+  if (line.startsWith('🔒 ') || line.includes('\n') || /^`{3}/.test(line)) return null
   // Only expose inline formatting we can reproduce without losing markup.
   const check = lineBlock(line)
-  return check.type === b.type && check.html === b.html ? line : marker
+  return check.type === b.type && check.html === b.html ? line : null
 }
 
+const singleLine = value => String(value ?? '').replace(/\s+/g, ' ').trim()
+const richText = html => singleLine(down.turndown(html || ''))
+
+function link(label, url) {
+  const text = singleLine(label || url).replace(/[\\[\]]/g, '\\$&')
+  if (!/^(https?:\/\/|#p\/)/i.test(url)) return text
+  return '[' + text + '](' + url.replace(/[\s()<>\\]/g, c => c === '(' ? '%28' : c === ')' ? '%29' : encodeURIComponent(c)) + ')'
+}
+
+function previewBlock(b, doc, blocks) {
+  const page = id => doc.pages.find(p => p.id === id)
+  const icon = b.icon && !b.icon.startsWith('asset:') ? b.icon + ' ' : ''
+  const text = richText(b.html)
+  switch (b.type) {
+    case 'database': return databasePreview(doc, b)
+    case 'callout': return '> ' + (icon || '💡 ') + text
+    case 'toggle': return '▸ ' + text
+    case 'page': case 'transclude': {
+      const target = page(b.page)
+      const child = b.block && target?.blocks?.find(x => x.id === b.block)
+      return link(target?.title || b.page, '#p/' + b.page) + (child?.html ? ' — ' + richText(child.html) : '')
+    }
+    case 'bookmark': case 'embed':
+      return link(b.title || b.caption, b.url) + (b.desc ? ' — ' + singleLine(b.desc) : '')
+    case 'button': return icon + '**' + singleLine(b.label || 'Button') + '** · button'
+    case 'image': case 'video': case 'audio': case 'pdf': case 'file':
+      return [b.type, b.name, b.caption || b.alt].filter(Boolean).map(singleLine).join(' · ')
+    case 'equation': return '$$\n' + b.tex + '\n$$'
+    case 'table': {
+      const rows = b.rows.map(row => '| ' + row.map(v => richText(v).replaceAll('|', '\\|')).join(' | ') + ' |')
+      if (rows.length) rows.splice(1, 0, '|' + ' --- |'.repeat(b.rows[0].length))
+      return 'Table\n\n' + rows.join('\n')
+    }
+    case 'toc': return '**Contents**\n' + blocks.filter(x => /^h[123]$/.test(x.type))
+      .map(x => '  '.repeat(Number(x.type[1]) - 1) + '- ' + richText(x.html)).join('\n')
+    case 'breadcrumb': {
+      const path = []
+      let current = doc.pages.find(p => p.blocks === blocks)
+      while (current && !path.includes(current)) {
+        path.unshift(current)
+        current = page(current.parent)
+      }
+      return path.map(p => singleLine(p.title)).join(' / ') || 'Breadcrumb'
+    }
+    case 'code': return b.text
+    case 'divider': return '---'
+    default: {
+      const prefixes = { h1: '# ', h2: '## ', h3: '### ', bullet: '- ', number: '1. ', quote: '> ',
+        todo: b.checked ? '- [x] ' : '- [ ] ' }
+      return (prefixes[b.type] || '') + (text || (b.type === 'p' ? 'Empty paragraph' : b.type))
+    }
+  }
+}
+
+function subtreeEnd(blocks, index) {
+  let end = index + 1
+  while (end < blocks.length && blocks[end].indent > (blocks[index].indent || 0)) end++
+  return end
+}
+
+function previewGroup(group, doc, blocks) {
+  const [head] = group
+  if (head.type !== 'synced' && head.type !== 'columns') return previewBlock(head, doc, blocks)
+  let label = '**Columns**'
+  if (head.type === 'synced') {
+    label = '**Synced note**'
+    if (!head.orig && group.length === 1) {
+      for (const page of doc.pages) {
+        const i = page.blocks?.findIndex(b => b.type === 'synced' && b.orig && b.sync === head.sync)
+        if (i >= 0) {
+          group = page.blocks.slice(i, subtreeEnd(page.blocks, i))
+          label += ' · ' + link(page.title, '#p/' + page.id)
+          break
+        }
+      }
+      if (group.length === 1) label += ' · source unavailable'
+    }
+  }
+  const lines = group.slice(1).map(b => b.type === 'column' ? '' : previewBlock(b, doc, blocks))
+  return [label, ...lines].join('\n').trimEnd()
+}
+
+// Each protected span has one internal diff key. Its text never enters the Markdown parser.
 function parse(body, previews) {
   const lines = body.split('\n'), result = []
+  let next = 0
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     if (!raw.trim()) continue
-    const preview = previews.get(raw)
-    if (preview) {
-      if (lines.slice(i + 1, i + 1 + preview.length).join('\n') !== preview.join('\n'))
-        throw Error('Database tables are read-only. Open a row to edit it')
-      result.push({ raw })
-      i += preview.length
+    if (raw.startsWith('🔒 ')) {
+      const preview = previews[next++]
+      if (!preview || !preview.lines.every((line, j) => lines[i + j] === line))
+        throw Error('Locked blocks are read-only. Keep their content and order intact')
+      result.push({ raw: preview.key })
+      i += preview.lines.length - 1
+      if (['database', 'table'].includes(preview.type) && lines[i + 1]?.trimStart().startsWith('|'))
+        throw Error('Tables are read-only. Edit database rows separately')
       continue
     }
     const fence = raw.match(/^(`{3,})\s*([^`\s]*)\s*$/)
@@ -68,38 +154,48 @@ function parse(body, previews) {
       if (i === lines.length) throw Error('Unclosed code fence')
       const text = lines.slice(start, i).join('\n')
       result.push({ raw: lines.slice(start - 1, i + 1).join('\n'), block: { type: 'code', lang: fence[2], text } })
-    } else if (raw.startsWith('<!-- offidia:')) result.push({ raw })
-    else result.push({ raw, block: lineBlock(raw) })
+    } else result.push({ raw, block: lineBlock(raw) })
   }
+  if (next !== previews.length) throw Error('Keep all read-only blocks intact')
   return result
 }
 
-export function markdown(blocks, doc) {
+export function markdown(blocks, doc = { pages: [] }) {
   // The app seeds a new page with one empty paragraph. Let the first edit fill it.
   const empty = blocks.length === 1 && blocks[0].type === 'p' && blocks[0].html === ''
-  const before = empty ? [''] : blocks.map(render)
-  const previews = new Map()
-  if (doc) blocks.forEach((block, i) => {
-    if (block.type === 'database') {
-      previews.set(before[i], ['', ...databasePreview(doc, block).split('\n'), '', '<!-- offidia:end -->'])
+  const groups = [], before = [], display = [], previews = []
+  for (let i = 0; i < blocks.length;) {
+    const block = blocks[i]
+    const end = ['synced', 'columns'].includes(block.type) ? subtreeEnd(blocks, i) : i + 1
+    const group = blocks.slice(i, end)
+    groups.push(group)
+    const line = empty ? '' : editable(block)
+    if (line != null) {
+      before.push(line)
+      display.push(line)
+    } else {
+      const key = Symbol(block.type)
+      const text = '🔒 ' + previewGroup(group, doc, blocks).replace(/\r\n?/g, '\n').trimEnd()
+      previews.push({ key, type: block.type, lines: text.split('\n') })
+      before.push(key)
+      display.push(text.includes('\n') ? text + '\n' : text)
     }
-  })
+    i = end
+  }
   function read(body) {
     if (empty && !body.trim()) return blocks
     const after = parse(body, previews)
-    const markers = lines => lines.filter(s => s.startsWith('<!-- offidia:')).join('\n')
     const lines = after.map(item => item.raw)
-    if (markers(before) !== markers(lines)) throw Error('Keep protected Offidia comments intact and in order')
     const result = []
     let old = 0, pos = 0, removed = []
     for (const part of diffArrays(before, lines)) {
       if (part.removed) {
-        removed = blocks.slice(old, old + part.count)
+        removed = groups.slice(old, old + part.count).map(group => group[0])
         old += part.count
         continue
       }
       for (let j = 0; j < part.count; j++, pos++) {
-        if (!part.added) result.push(blocks[old++])
+        if (!part.added) result.push(...groups[old++])
         else {
           const { block } = after[pos], prior = removed[j]
           if (!block) throw Error('Cannot move protected blocks')
@@ -110,8 +206,16 @@ export function markdown(blocks, doc) {
       }
       removed = []
     }
+    // Indenting the next paragraph would silently append it to the shared note or layout.
+    for (const group of groups) {
+      const head = group[0]
+      if (!['synced', 'columns'].includes(head.type)) continue
+      const index = result.indexOf(head)
+      if (index < 0 || subtreeEnd(result, index) !== index + group.length)
+        throw Error('Keep text after a locked group outside its indentation')
+    }
     return result
   }
-  const body = before.map(raw => previews.has(raw) ? [raw, ...previews.get(raw)].join('\n') : raw).join('\n')
+  const body = display.join('\n')
   return { body, read }
 }

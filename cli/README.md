@@ -79,8 +79,15 @@ tags: [travel, summer]
 Each nonblank line becomes one block. Use two spaces per indentation level.
 Supported syntax includes headings (levels 1–3), bullets, numbered lists, tasks, quotes,
 dividers, backtick fences, emphasis, strikethrough, inline code and links.
-Keep `<!-- offidia:… -->` comments intact and in order. They stand for blocks such as images,
-tables and rich text that can't be safely converted. Renaming a formatted title makes it plain text.
+Write a one-line callout as `> [!note] Remember **Friday**`. Simple callouts are editable.
+Renaming a formatted title makes it plain text.
+
+**🔒 marks a read-only preview.** Leave the entire preview intact and in order, including any
+lines below the label. You can edit the surrounding Markdown. Synced copies display the original
+note, and columns appear one after another with their headings, lists and links. Rich paragraphs
+show dates and page links while keeping reminders and formatting in the notebook. Button labels
+are informational. Use the browser to run actions or edit locked content. If a preview changes,
+the CLI keeps the draft and leaves the notebook untouched.
 
 ## Databases
 
@@ -91,8 +98,7 @@ Select a row by title to edit it, or press **Ctrl-A** on the database to add a r
 
 Tables use notebook order and skip templates, formulas, rollups, buttons and audit fields.
 Linked blocks use the first view and support select/status equality and inequality filters.
-Other filters show a labeled, unfiltered fallback. Keep the preview between the database
-comments intact when editing surrounding text. The browser's views stay unchanged.
+Other filters show a labeled, unfiltered fallback. The browser's views stay unchanged.
 
 Database rows also show a YAML `properties` mapping. Use column names and existing option names.
 Text, URL, email, phone, date, number, checkbox, select, status and multi-select are editable.

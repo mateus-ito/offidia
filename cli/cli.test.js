@@ -67,11 +67,11 @@ test('unchanged edits and cancelled adds leave bytes intact', t => {
   assert.equal(read(), html)
 })
 
-test('reject invalid frontmatter, missing markers, failed editors and concurrent writes, keep drafts', t => {
+test('reject invalid frontmatter, missing locked previews, failed editors and concurrent writes, keep drafts', t => {
   const { run, html, read } = fixture(t)
   for (const body of [
     "fs.writeFileSync(file, source.replace('tags: []', 'tags: true'))",
-    "fs.writeFileSync(file, source.replace('<!-- offidia:2 image -->', ''))",
+    "fs.writeFileSync(file, source.replace('🔒 image', ''))",
     "fs.appendFileSync(file, 'new'); process.exit(1)",
     "fs.appendFileSync(file, 'new'); fs.appendFileSync(process.env.OFFIDIA_FILE, '!')"
   ]) {
@@ -107,6 +107,7 @@ test('sample pages survive a Markdown round trip', () => {
   for (const p of pages.filter(p => !p.db)) {
     const original = structuredClone(p)
     const editor = draft(p, pages.find(x => x.id === p.parent)?.db, doc)
+    assert.doesNotMatch(editor.text, /<!-- offidia:/)
     editor.apply(editor.text)
     assert.deepEqual(p, original)
   }
@@ -247,4 +248,37 @@ test('demo shows Tasks, Team and the filtered linked board without changing view
   assert.deepEqual(doc, original)
   project.blocks.find(b => b.views).views[0].filters[0].op = 'unsupported'
   assert.match(draft(project, null, doc).text, /all rows, filter unsupported · 9 rows/)
+})
+
+test('simple callouts can be edited and created without losing original styling', () => {
+  const original = { id: 'note', type: 'callout', icon: 'asset:custom', color: 'yellow_bg', html: 'Hi <b>there</b>' }
+  const p = { ...page, blocks: [original] }
+  const editor = draft(p)
+  assert.match(editor.text, /> \[!note\] Hi \*\*there\*\*/)
+  editor.apply(editor.text.replace('there', 'again') + '> [!note] New note\n')
+  assert.deepEqual(p.blocks[0], { ...original, html: 'Hi <b>again</b>' })
+  assert.equal(p.blocks[1].type, 'callout')
+  assert.equal(p.blocks[1].html, 'New note')
+})
+
+test('demo columns, rich dates, buttons and synced notes survive surrounding edits', () => {
+  const doc = JSON.parse(fs.readFileSync(new URL('../src/doc.json', import.meta.url)))
+  const project = doc.pages.find(p => p.id === 'p-dm-proj')
+  const original = structuredClone(project.blocks)
+  const editor = draft(project, null, doc)
+  assert.match(editor.text, /🔒 .*14:00.*\]\(#p\/p-dm-kickoff\)/)
+  assert.match(editor.text, /🔒 \*\*Synced note\*\*\n> 📢/)
+  assert.match(editor.text, /### [^\n]+\n- .*2026.*\n- .*2027/)
+  assert.match(editor.text, /\[MDN Web Docs\]\(https:\/\/developer.mozilla.org\/\)/)
+  assert.match(editor.text, /🔒 ➕ .* · button/)
+  const copy = draft(doc.pages.find(p => p.id === 'p-dm-kickoff'), null, doc)
+  assert.match(copy.text, /Synced note.*\(#p\/p-dm-proj\)\n> 📢/)
+  for (const needle of ['14:00', '📢', 'MDN Web Docs', '➕']) {
+    assert.throws(() => editor.apply(editor.text.replace(needle, 'edited')), /read-only/)
+  }
+  assert.throws(() => editor.apply(editor.text.replace('\n## ', '\n  ## ')), /indentation/)
+  editor.apply(editor.text.replace('# ' + original[1].html, '# New project') + 'After shortcuts\n')
+  original[1].html = 'New project'
+  assert.deepEqual(project.blocks.slice(0, -1), original)
+  assert.equal(project.blocks.at(-1).html, 'After shortcuts')
 })
