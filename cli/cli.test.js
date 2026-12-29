@@ -102,10 +102,11 @@ test('database rows use option names and preserve unrelated properties', () => {
 })
 
 test('sample pages survive a Markdown round trip', () => {
-  const { pages } = JSON.parse(fs.readFileSync(new URL('../src/doc.json', import.meta.url)))
+  const doc = JSON.parse(fs.readFileSync(new URL('../src/doc.json', import.meta.url)))
+  const { pages } = doc
   for (const p of pages.filter(p => !p.db)) {
     const original = structuredClone(p)
-    const editor = draft(p, pages.find(x => x.id === p.parent)?.db)
+    const editor = draft(p, pages.find(x => x.id === p.parent)?.db, doc)
     editor.apply(editor.text)
     assert.deepEqual(p, original)
   }
@@ -206,4 +207,44 @@ test('Ctrl-O switches from the page picker and persists the new notebook', t => 
   assert.equal(result.status, 0, result.stderr)
   assert.match(fs.readFileSync(path.join(home, 'seen'), 'utf8'), /One.html[\s\S]*Two.html/)
   assert.match(run(['list']).stdout, /Two/)
+})
+
+test('embedded databases show readable values and protect rows during surrounding edits', t => {
+  const database = { id: 'tasks', title: 'Tasks', blocks: [], db: { props: [
+    { type: 'title', name: 'Task' },
+    { id: 'stage', type: 'status', name: 'Stage', options: [{ id: 'o1', name: 'Done' }] },
+    { id: 'who', type: 'person', name: 'Owner' },
+    { id: 'cost', type: 'number', name: 'Cost' }
+  ], views: [{ type: 'board', hidden: ['cost'] }] } }
+  const row = { id: 'r', parent: 'tasks', title: 'Ship | test\nnow', props: { stage: 'o1', who: ['u'], cost: 0 } }
+  const block = { id: 'b', type: 'database', db: 'tasks' }
+  const project = { ...page, blocks: [block, { id: 'note', type: 'p', html: 'After' }] }
+  const data = { pages: [project, database, row, { ...row, id: 'tpl', tpl: true, title: 'Template' }],
+    people: [{ id: 'u', name: 'Mia' }] }
+  const { run, doc, read, html } = fixture(t, data)
+  const editor = draft(project, null, data)
+  assert.match(editor.text, /Ship \\\| test now +\| Done +\| Mia/)
+  assert.doesNotMatch(editor.text, /Cost|Template/)
+  const failed = run(['edit', 'p1'], "fs.writeFileSync(file, source.replace('Done', 'Open'))")
+  assert.match(failed.stderr, /read-only/)
+  assert.equal(read(), html)
+  const opened = run(['edit', 'tasks'], "if (!source.includes('Cost') || !source.includes('| 0 ')) process.exit(1)")
+  assert.equal(opened.status, 0, opened.stderr)
+  assert.equal(read(), html)
+  const saved = run(['edit', 'p1'], "fs.writeFileSync(file, source.replace('After', 'Changed'))")
+  assert.equal(saved.status, 0, saved.stderr)
+  assert.deepEqual(doc().pages.slice(1), data.pages.slice(1))
+  assert.deepEqual(doc().pages[0].blocks, [block, { id: 'note', type: 'p', html: 'Changed' }])
+})
+
+test('demo shows Tasks, Team and the filtered linked board without changing views', () => {
+  const doc = JSON.parse(fs.readFileSync(new URL('../src/doc.json', import.meta.url)))
+  const project = doc.pages.find(p => p.id === 'p-dm-proj')
+  const original = structuredClone(doc)
+  const editor = draft(project, null, doc)
+  assert.deepEqual(editor.text.match(/\d+ rows · read-only/g), ['9 rows · read-only', '3 rows · read-only', '6 rows · read-only'])
+  editor.apply(editor.text)
+  assert.deepEqual(doc, original)
+  project.blocks.find(b => b.views).views[0].filters[0].op = 'unsupported'
+  assert.match(draft(project, null, doc).text, /all rows, filter unsupported · 9 rows/)
 })

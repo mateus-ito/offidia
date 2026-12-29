@@ -48,7 +48,7 @@ Use Ctrl-O in the page picker to switch notebooks, or Esc to cancel the switch.
 | Tab | Show or hide searchable page IDs |
 | Ctrl-O | Switch notebooks |
 | Up / Down | Select a result |
-| Enter | Edit the selected page or database row |
+| Enter | Edit a page or row, or browse a database |
 | Ctrl-N | Create a top-level page using the query as its title |
 | Ctrl-A | Create a child of the selection, or a row under a database |
 | Esc | Quit |
@@ -81,6 +81,18 @@ Supported syntax includes headings (levels 1–3), bullets, numbered lists, task
 dividers, backtick fences, emphasis, strikethrough, inline code and links.
 Keep `<!-- offidia:… -->` comments intact and in order. They stand for blocks such as images,
 tables and rich text that can't be safely converted. Renaming a formatted title makes it plain text.
+
+## Databases
+
+Open a page containing a database to see a read-only Markdown table with the title and up
+to four visible properties. Select the **[database]** entry in the picker to browse all rows
+and stored columns in groups of four, even for boards and galleries. Press `:q` to return.
+Select a row by title to edit it, or press **Ctrl-A** on the database to add a row.
+
+Tables use notebook order and skip templates, formulas, rollups, buttons and audit fields.
+Linked blocks use the first view and support select/status equality and inequality filters.
+Other filters show a labeled, unfiltered fallback. Keep the preview between the database
+comments intact when editing surrounding text. The browser's views stay unchanged.
 
 Database rows also show a YAML `properties` mapping. Use column names and existing option names.
 Text, URL, email, phone, date, number, checkbox, select, status and multi-select are editable.

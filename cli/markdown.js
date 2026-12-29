@@ -1,3 +1,4 @@
+import { databasePreview } from './database.js'
 import { randomUUID } from 'node:crypto'
 import { diffArrays } from 'diff'
 import MarkdownIt from 'markdown-it'
@@ -47,11 +48,19 @@ function render(b, i) {
   return check.type === b.type && check.html === b.html ? line : marker
 }
 
-function parse(body) {
+function parse(body, previews) {
   const lines = body.split('\n'), result = []
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     if (!raw.trim()) continue
+    const preview = previews.get(raw)
+    if (preview) {
+      if (lines.slice(i + 1, i + 1 + preview.length).join('\n') !== preview.join('\n'))
+        throw Error('Database tables are read-only. Open a row to edit it')
+      result.push({ raw })
+      i += preview.length
+      continue
+    }
     const fence = raw.match(/^(`{3,})\s*([^`\s]*)\s*$/)
     if (fence) {
       const start = ++i
@@ -65,13 +74,19 @@ function parse(body) {
   return result
 }
 
-export function markdown(blocks) {
+export function markdown(blocks, doc) {
   // The app seeds a new page with one empty paragraph. Let the first edit fill it.
   const empty = blocks.length === 1 && blocks[0].type === 'p' && blocks[0].html === ''
   const before = empty ? [''] : blocks.map(render)
+  const previews = new Map()
+  if (doc) blocks.forEach((block, i) => {
+    if (block.type === 'database') {
+      previews.set(before[i], ['', ...databasePreview(doc, block).split('\n'), '', '<!-- offidia:end -->'])
+    }
+  })
   function read(body) {
     if (empty && !body.trim()) return blocks
-    const after = parse(body)
+    const after = parse(body, previews)
     const markers = lines => lines.filter(s => s.startsWith('<!-- offidia:')).join('\n')
     const lines = after.map(item => item.raw)
     if (markers(before) !== markers(lines)) throw Error('Keep protected Offidia comments intact and in order')
@@ -97,5 +112,6 @@ export function markdown(blocks) {
     }
     return result
   }
-  return { body: before.join('\n'), read }
+  const body = before.map(raw => previews.has(raw) ? [raw, ...previews.get(raw)].join('\n') : raw).join('\n')
+  return { body, read }
 }

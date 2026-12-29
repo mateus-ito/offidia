@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { databasePreview } from './database.js'
 import YAML from 'yaml'
 import { markdown } from './markdown.js'
 
@@ -21,7 +22,11 @@ function propertyValue(field, value, writing) {
   throw Error('Expected ' + field.type + ' for ' + field.name)
 }
 
-export function draft(page, db) {
+export function draft(page, db, doc) {
+  if (page.db) {
+    const text = databasePreview(doc, { db: page.id }, true) + '\n'
+    return { text, apply() { throw Error('Database tables are read-only. Open a row to edit it') } }
+  }
   const fields = new Map()
   const meta = { title: page.title, icon: page.icon || '', tags: page.tags || [] }
   if (db) {
@@ -32,7 +37,7 @@ export function draft(page, db) {
       meta.properties[field.name] = propertyValue(field, page.props?.[field.id], false)
     }
   }
-  const content = markdown(page.blocks)
+  const content = markdown(page.blocks, doc)
   const text = '---\n' + YAML.stringify(meta, { lineWidth: 0 }) + '---\n\n' + content.body + '\n'
   function apply(input) {
     const match = input.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---(?:\n|$)([\s\S]*)$/)

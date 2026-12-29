@@ -89,8 +89,8 @@ function main() {
       } catch (error) { status = printable(error.message) }
       continue
     }
-    if (key !== 'ctrl-n' && (!selected || selected.locked || (!key && selected.db))) {
-      status = !selected ? 'Select a page first' : selected.locked ? 'Page locked' : 'Select a row or press Ctrl-A to add one'
+    if (key !== 'ctrl-n' && (!selected || (selected.locked && (!selected.db || key === 'ctrl-a')))) {
+      status = !selected ? 'Select a page first' : 'Page locked'
       continue
     }
     if (key === 'ctrl-n') status = edit(notebook, true, query)
@@ -123,11 +123,10 @@ function pick(pages, file, status) {
 function edit({ doc, save }, adding, ref, parentId) {
   const parent = parentId ? find(doc.pages, parentId) : null
   const page = adding ? { id: 'p-' + randomUUID(), title: ref || '', icon: '', parent: parent?.id || null, blocks: [] } : find(doc.pages, ref)
-  if (page.locked || parent?.locked) throw Error('Unlock the page in Offidia first')
-  if (page.db) throw Error('Edit individual rows of a database')
+  if ((page.locked && !page.db) || parent?.locked) throw Error('Unlock the page in Offidia first')
   const db = doc.pages.find(p => p.id === page.parent)?.db
   const before = JSON.stringify(page)
-  const editor = draft(page, db)
+  const editor = draft(page, db, doc)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'offidia-'))
   const file = path.join(dir, 'page.md')
   let keep = false
@@ -135,6 +134,7 @@ function edit({ doc, save }, adding, ref, parentId) {
     fs.writeFileSync(file, editor.text, { mode: 0o600 })
     const stamp = fs.statSync(file, { bigint: true }).mtimeNs
     const args = ['-n', '-i', 'NONE', '--cmd', 'set nomodeline']
+    if (page.db) args.push('-M')
     if (adding) args.push('-c', ref ? 'normal! G' : 'normal! 2G$')
     const result = spawnSync(process.env.OFFIDIA_EDITOR || 'nvim', [...args, '--', file], { stdio: 'inherit' })
     if (result.error) throw result.error

@@ -15,12 +15,14 @@
   "dependencies": {
     "diff": "^10.0.1",
     "markdown-it": "^15.2.2",
+    "string-width": "^7.2.0",
     "turndown": "^7.2.5",
     "yaml": "^2.9.1"
   },
   "files": [
     "offidia.js",
     "markdown.js",
+    "database.js",
     "page.js",
     "notebooks.js"
   ]
