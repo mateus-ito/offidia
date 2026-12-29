@@ -92,11 +92,9 @@ function normalizeDb(raw) {
     vseen.add(id)
     const type = VIEW_TYPES[v.type] ? v.type : 'table'
     const out = { ...v, id, type, name: str(v.name) || VIEW_TYPES[type].label }
-    if (type === 'plugin') { out.plugin = PLG_ID_RE.test(str(v.plugin)) ? str(v.plugin) : ''; out.kind = /^[A-Za-z0-9_.-]{1,64}$/.test(str(v.kind)) ? str(v.kind) : '' } // 플러그인 보기(plugins-ui.js)
-    else { delete out.plugin; delete out.kind }
+    if (type === 'plugin') { out.plugin = PLG_ID_RE.test(str(v.plugin)) ? str(v.plugin) : ''; out.kind = /^[A-Za-z0-9_.-]{1,64}$/.test(str(v.kind)) ? str(v.kind) : ''; plgBindNorm(v, out) } // 플러그인 보기(plugins-ui.js)
+    else { delete out.plugin; delete out.kind; delete out.bind }
     out.sorts = (Array.isArray(v.sorts) ? v.sorts : []).filter((s) => isObj(s) && ids.has(s.prop)).map((s) => ({ prop: s.prop, desc: !!s.desc }))
-    out.filters = (Array.isArray(v.filters) ? v.filters : []).filter((f) => isObj(f) && ids.has(f.prop))
-      .map((f) => ({ prop: f.prop, op: str(f.op) || 'contains', value: typeof f.value === 'string' || typeof f.value === 'number' ? f.value : '' }))
     out.filters = normFilterNodes(v.filters, ids); if (v.filterOp === 'or') out.filterOp = 'or'; else delete out.filterOp // 묶음(그리고/또는)까지 읽는다
     out.hidden = (Array.isArray(v.hidden) ? v.hidden : []).filter((x) => ids.has(x) && x !== 'title')
     out.widths = {}

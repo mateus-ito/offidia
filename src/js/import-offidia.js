@@ -116,7 +116,7 @@ function offidiaSubset(doc, ids, opt, R) {
       if (views) { b.views = views; if (!known.has(b.db)) b.db = views[0].db }
     }
     if (b.type === 'button' && Array.isArray(b.actions)) b.actions = btnRemapSteps(b.actions, (id) => (byId.has(id) && !known.has(id) ? '' : id), (t) => mapBlockHtml({ ...t }, unlink)) // 고르지 않은 페이지 · DB는 비운다
-    return mapBlockHtml(b, unlink)
+    return mapBlockHtml(plgNodeMapped(b, (id) => (byId.has(id) && !known.has(id) ? '' : id)), unlink) // 커스텀 블록이 연결한 것도 고르지 않았으면 뺀다
   }
   const prune = (p, keepParent) => {
     const q = cloneJson(p)
@@ -132,6 +132,7 @@ function offidiaSubset(doc, ids, opt, R) {
     if (own) q.db.props = q.db.props.map((x) => (own.has(x.id) ? own.get(x.id) : x)).filter(Boolean)
     if (q.db && q.db.defaultTemplate && !known.has(q.db.defaultTemplate)) delete q.db.defaultTemplate
     if (q.db) q.db.props = btnRemapProps(q.db.props, (id) => (byId.has(id) && !known.has(id) ? '' : id)) // 버튼 단계: 고르지 않은 DB · 페이지는 비운다
+    if (q.db && Array.isArray(q.db.views)) q.db.views = q.db.views.map((v) => plgNodeMapped(v, (id) => (byId.has(id) && !known.has(id) ? '' : id)))
     if (q.db && isObj(q.db.layout)) q.db.layout = rowLayoutRemapped(q.db.layout, (id) => (byId.has(id) && !known.has(id) ? '' : id)) // 레이아웃 탭: 고르지 않은 DB의 탭은 뺀다
     q.blocks = (q.blocks || []).map((b) => block(b, q)).filter(Boolean)
     mapTitleHtml(q, unlink) // 제목 안 멘션(page-title.js)

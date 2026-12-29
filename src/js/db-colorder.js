@@ -4,6 +4,7 @@ function orderedProps(dbp, view) {
   const all = dbp.db.props, o = view && Array.isArray(view.order) ? view.order : null
   if (!o || !o.length) return all
   const pos = new Map(o.map((id, i) => [id, i]))
+  if (view.type === 'list' && !pos.has('title')) pos.set('title', -1) // 목록에서 제목 자리를 정한 적이 없으면 맨 앞
   return [...all.filter((p) => pos.has(p.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id)), ...all.filter((p) => !pos.has(p.id))]
 }
 /** 이 보기에서 속성을 ref의 앞/뒤로 옮긴다(commit 안에서 부른다). */
@@ -53,9 +54,10 @@ function bindColDrag(th, dbId, viewId, propId) {
     })
   })
 }
-/** 보기 설정의 "속성 표시" 줄: ⋮⋮ 손잡이를 끌어 순서 바꾸기(팝오버는 열린 채로) */
-function propOrderRow(label, dbId, viewId, propId) {
+/** 보기 설정의 "속성 표시" 줄: ⋮⋮ 손잡이를 끌어 순서 바꾸기(팝오버는 열린 채로). 표시된 속성 ↔ 숨긴 속성으로 넘겨 놓으면 표시 여부도 바뀐다 */
+function propOrderRow(label, dbId, viewId, propId, shown) {
   label.dataset.prop = propId
+  label.dataset.shown = shown ? '1' : ''
   const grip = h('span', { class: 'grip', title: tt('끌어서 순서 바꾸기') }, '⋮⋮')
   grip.addEventListener('click', (e) => e.preventDefault())
   grip.addEventListener('pointerdown', (e) => {
@@ -66,17 +68,26 @@ function propOrderRow(label, dbId, viewId, propId) {
     const clear = () => { for (const r of box.querySelectorAll('.ptog')) r.classList.remove('drop-before', 'drop-after') }
     const move = (ev) => {
       clear(); target = null
-      const rows = Array.from(box.querySelectorAll('.ptog'))
+      const rows = Array.from(box.querySelectorAll('.ptog')).filter((r) => propId !== 'title' || r.dataset.shown) // 제목은 숨길 수 없으니 표시된 속성 안에서만 옮긴다
       let ref = rows[rows.length - 1], after = true
-      for (const r of rows) { const b = r.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { ref = r; after = false; break } }
+      for (const [i, r] of rows.entries()) {
+        const b = r.getBoundingClientRect(), next = rows[i + 1]
+        if (ev.clientY < b.top + b.height / 2) { ref = r; after = false; break }
+        // 묶음의 마지막 줄: 다음 묶음과의 가운데까지는 이 줄 뒤
+        if (next && next.dataset.shown !== r.dataset.shown && ev.clientY < (b.bottom + next.getBoundingClientRect().top) / 2) { ref = r; break }
+      }
       if (!ref || ref === label) return
       ref.classList.add(after ? 'drop-after' : 'drop-before')
-      target = { ref: ref.dataset.prop, after }
+      target = { ref: ref.dataset.prop, after, shown: !!ref.dataset.shown }
     }
     const up = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
       label.classList.remove('dragging'); clear()
-      if (target) popCommit(() => moveCol(dbId, viewId, propId, target.ref, target.after))
+      if (target) popCommit(() => {
+        moveCol(dbId, viewId, propId, target.ref, target.after)
+        const v = viewOf(dbId, viewId)
+        if (v && target.shown !== shown) v.hidden = target.shown ? v.hidden.filter((x) => x !== propId) : [...v.hidden, propId]
+      })
     }
     label.classList.add('dragging')
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)

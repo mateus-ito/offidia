@@ -194,7 +194,7 @@ function plgDbView(dbp, view, rows, edit) {
   }
   const payload = { kind: str(view.kind), dbId: dbp.id, viewId: view.id, title: dbp.title || '', edit: !!edit, properties: plgPropsOut(dbp),
     rows: rows.slice(0, 2000).map((r) => plgRowOut(dbp, r)) }
-  wrap.append(plgKeep('plgv:' + dbp.id + ':' + view.id + ':' + rec.sha, rec, 'view', { payload }))
+  wrap.append(h('div', { class: 'plg-link-slot' }), plgKeep('plgv:' + dbp.id + ':' + view.id + ':' + rec.sha, rec, 'view', { payload, rows }))
   return wrap
 }
 /** 보기 설정 › 레이아웃(db-popovers.js)에 더할 플러그인 보기 단추. pick(플러그인 id, 종류, 이름) */

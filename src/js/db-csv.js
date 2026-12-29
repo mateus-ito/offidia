@@ -20,6 +20,7 @@ function inferType(vals) {
   const xs = vals.map((v) => str(v).trim()).filter(Boolean)
   if (!xs.length) return 'text'
   if (xs.every((v) => /^-?[\d,]*\.?\d+%?$/.test(v.replace(/[₩$\s]/g, '')))) return 'number'
+  if (UI_NUM_DEC === ',' && xs.every((v) => /^[-+]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?%?$/.test(v.replace(/[₩$\s]/g, '')))) return 'number' // 1.234,5
   if (xs.every((v) => /^(yes|no|true|false|y|n|✓|✔|예|아니요|checked|unchecked)$/i.test(v))) return 'checkbox'
   if (xs.every((v) => parseDateLoose(v))) return 'date'
   if (xs.every((v) => /^https?:\/\/\S+$/i.test(v))) return 'url'

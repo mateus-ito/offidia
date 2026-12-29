@@ -8,7 +8,7 @@
 // · base: 임시본을 남길 때 이 HTML 파일에 있던 문서의 지문. 다시 열 때 다르면 그 사이 파일이 바뀐 것이라 그렇게 밝히고 묻는다.
 // · dl: 사본으로 내려받은 변경. 내려받기를 취소했는지는 알 수 없으므로 지우지 않고, 내려받은 파일을 열면(내용이 같으면) 저절로 지운다.
 // · 잠근 문서(doc-crypt.js)는 글도 자산도 같은 키로 잠가 둔다. base는 해시만 남는다(문서에는 무작위 id와 시각이 있어 맞혀 볼 수 없다).
-// · 묻지 않고 복구(설정 › 환경설정, 이슈 #48): 가장 새 임시본이 지금 이 파일의 내용에서 이어 쓴 것일 때만(draftAutoOk). 나머지는 그대로 묻는다.
+// · 묻지 않고 복구(설정 › 일반, 이슈 #48): 가장 새 임시본이 지금 이 파일의 내용에서 이어 쓴 것일 때만(draftAutoOk). 나머지는 그대로 묻는다.
 const DRAFT_AUTO_KEY = 'offidia:draft-auto' // 이 브라우저의 설정: 열 때 묻지 않고 복구
 const draftAutoOn = () => lsGet(DRAFT_AUTO_KEY, false) === true
 const DRAFT_LS_MAX = 1e6 // 이보다 크면(글자 수) IndexedDB에: localStorage는 이 출처의 모든 문서가 합쳐 약 500만 자다
@@ -244,7 +244,7 @@ function draftShow({ key, v }, { body, assets }, rest, auto = false) {
   const drop = () => { if (DRAFT.cur.get(docId) === key) clearDraft(); else draftDrop(key) }
   if (!doc || draftSig(doc) === draftSig(S.doc)) { drop(); return false } // 자산의 키는 글에 있다
   if (auto && draftAutoOk(v)) { draftRestoreAuto(key, v, doc); return false }
-  const now = F.handle ? '' : draftBase(), moved = !!v.base && !!now && v.base !== now
+  const now = F.handle ? '' : draftBase(), moved = !!v.base && !!now ? v.base !== now : !F.handle && mirrorBootEdited() // 클라우드에 이어 쓰던 임시본에는 지문이 없다: 함께 저장하던 이 파일이 닫힌 동안 바뀌었는지로 본다(cloud-mirror.js)
   const time = new Date(v.at).toLocaleString(UI_DATE_LOCALE)
   // 고른 뒤: 남은 임시본이 더 있으면 그것을 묻고, 없으면 클라우드에 다시 잇기로 넘어간다
   const after = (restored) => {

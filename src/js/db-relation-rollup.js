@@ -164,6 +164,8 @@ function dbFixCopies(idMap) {
     c.db.props = btnRemapProps(c.db.props, (id) => idMap.get(id) || id) // 버튼 단계: 함께 복제된 DB · 행은 사본으로
     if (isObj(c.db.layout)) c.db.layout = rowLayoutRemapped(c.db.layout, (id) => idMap.get(id) || id) // 레이아웃 탭: 함께 복제된 DB는 사본으로
   }
+  const plgRef = (id) => idMap.get(id) || id // 커스텀 블록 · 보기의 데이터 연결도 사본으로
+  for (const c of copies) { if (Array.isArray(c.blocks)) c.blocks = c.blocks.map((b) => plgNodeMapped(b, plgRef)); if (c.db) c.db.views = c.db.views.map((v) => plgNodeMapped(v, plgRef)) }
   for (const c of copies) for (const b of btnBlocksOf(c)) b.actions = btnRemapSteps(b.actions, (id) => idMap.get(id) || id) // 버튼 블록의 단계도
   for (const c of copies) {
     const d = dbPageOf(c.parent)

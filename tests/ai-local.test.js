@@ -58,7 +58,7 @@ const OLLAMA = 'http://localhost:11434/v1', LMS = 'http://localhost:1234/v1'
 
   // ---- 설정: 로컬 모델 칸 ----
   await openDialog()
-  eq('dialog: local section after the cloud ones', await page.evaluate(() => [...document.querySelectorAll('.ai-prov')].map((e) => e.dataset.provider)), ["openai", "openrouter", "anthropic", "local"])
+  eq('dialog: local section after the cloud ones', await page.evaluate(() => [...document.querySelectorAll('.ai-prov')].map((e) => e.dataset.provider)), ["openai", "openrouter", "anthropic", "local", "opencode"])
   eq('local: preset buttons', await page.evaluate((s) => [...document.querySelectorAll(s + ' .ai-preset')].map((b) => b.textContent), sec), ['Ollama', 'LM Studio'])
   ok(await page.evaluate((s) => document.querySelector(s + ' .ai-verify').disabled, sec), 'local: verify disabled without an address')
   eq('local: state says not connected', await page.locator(`${sec} .ai-state`).textContent(), '연결 안 함')

@@ -1,5 +1,5 @@
 /* ---- popups ---- */
-.menu{--menu-row-size:2.75rem;position:fixed;z-index:50;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;min-width:240px;max-width:320px;max-height:340px;overflow:auto;padding:6px 0;font-size:14px}
+.menu{--menu-row-size:2.75rem;position:fixed;z-index:50;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;min-width:240px;max-width:320px;max-height:min(340px,calc(var(--vvh,100vh) - 16px));overflow:auto;padding:6px 0;font-size:14px}
 .menu .sec{padding:8px 14px 4px;font-size:12px;color:var(--faint);font-weight:600}
 .menu .item{display:flex;align-items:center;gap:10px;box-sizing:border-box;block-size:var(--menu-row-size);padding:4px 12px;margin:0 4px;border-radius:5px;cursor:pointer}
 .menu .item.active{background:var(--hover)}

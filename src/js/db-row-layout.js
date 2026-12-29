@@ -7,6 +7,7 @@
 //  main: [속성 id…]          속성 그룹에서 섹션 밖에 있는 속성의 순서(없는 것은 뒤에 속성 순서대로)
 //  sections: [{ id, name, props: [속성 id…] }]   속성 그룹의 이름 있는 섹션(접을 수 있다)
 //  page: ['@group' | 속성 id…]   본문 쪽 속성 자리의 모듈 순서: 속성 그룹과 속성 하나짜리 모듈(노션의 "+ → 페이지에 추가"). 기본 ['@group']
+//                            '@plg:id'는 커스텀 블록 모듈(plugins-data.js), 내용은 mods: { '@plg:id': { plugin, kind, data, bind? } }
 //  side: [같은 모양]          오른쪽 세부 정보 패널의 모듈. 예전의 panel: true는 side: ['@group']로 읽는다
 //  bottom: 'content'         콘텐츠를 페이지 토론 위에(기본은 토론 → 콘텐츠)
 //  discuss: false            페이지 토론 숨기기
@@ -38,10 +39,13 @@ function rowLayoutNormL(L, props) {
   if (pin.length) out.pin = pin
   if (L.pinLabels === false) out.pinLabels = false
   let group = false
+  const plgs = {}
   const mods = (list) => {
     const r = []
     for (const x of Array.isArray(list) ? list : []) {
-      if (x === LAY_GROUP) { if (!group) { group = true; r.push(x) } } else if (ids.has(x) && !used.has(x)) { used.add(x); r.push(x) }
+      if (x === LAY_GROUP) { if (!group) { group = true; r.push(x) } }
+      else if (layIsPlg(x)) { if (isObj(L.mods) && isObj(L.mods[x]) && !plgs[x] && Object.keys(plgs).length < 20) { plgs[x] = plgModNorm(L.mods[x]); r.push(x) } }
+      else if (ids.has(x) && !used.has(x)) { used.add(x); r.push(x) }
     }
     return r
   }
@@ -49,6 +53,7 @@ function rowLayoutNormL(L, props) {
   if (!group) page.unshift(LAY_GROUP)
   if (!(page.length === 1 && page[0] === LAY_GROUP)) out.page = page
   if (side.length) out.side = side
+  if (Object.keys(plgs).length) out.mods = plgs
   const hide = {}
   if (isObj(L.hide)) for (const [k, v] of Object.entries(L.hide)) if (ids.has(k) && (v === 'empty' || v === 'always')) hide[k] = v
   if (Object.keys(hide).length) out.hide = hide
@@ -205,6 +210,7 @@ function rowPropVis(dbp, propId) {
 function rowLayoutSetVis(dbp, propId, mode) { layVis(rowLayoutEdit(dbp), propId, mode); rowLayoutTidy(dbp) }
 /** 페이지 id를 옮길 때(복제 · 가져오기): 레이아웃 탭이 보여 주는 원본 DB. ref(id) → 새 id, ''이면 그 탭을 뺀다. 새 레이아웃 객체를 돌려준다 */
 function rowLayoutRemapped(L, ref) {
+  if (isObj(L) && isObj(L.mods)) L = { ...L, mods: Object.fromEntries(Object.entries(L.mods).map(([k, m]) => [k, plgNodeMapped(m, ref)])) } // 커스텀 블록 모듈의 데이터 연결
   if (!isObj(L) || !Array.isArray(L.tabs)) return L
   const tabs = L.tabs.filter(isObj).map((t) => {
     const d = ref(str(t.db))
@@ -308,6 +314,7 @@ function renderRowMod(row, dbp, p, edit) {
 /** 모듈 목록의 한 자리 */
 function renderRowItem(row, dbp, it, edit) {
   if (it === LAY_GROUP) return renderRowProps(row, dbp, edit)
+  if (layIsPlg(it)) return plgRenderMod(row, dbp, it)
   const p = propById(dbp, it)
   return p ? renderRowMod(row, dbp, p, edit) : null
 }

@@ -8,7 +8,7 @@
 //   confirm { text, ok, cancel }                                   확인 창. 취소하면 뒤 단계는 실행하지 않는다
 //   icon    { target, from?, rel?, db?, where?, whereOp?, icon }   페이지 아이콘 바꾸기('' = 지우기)
 //  대상(target): 'this' 누른 행 · 'made' 앞 단계(from)가 만든 페이지 · 'rel' 누른 행의 관계형 속성(rel)으로 이어진 행
-//               'db' 데이터베이스(db)의 행 중 조건(where: [{ prop, op, value }], whereOp 'and'|'or')에 맞는 것
+//               'db' 데이터베이스(db)의 행 중 조건(where: [{ prop, op, value, part? }], whereOp 'and'|'or')에 맞는 것
 //  값(sets 항목) { prop, mode?, src?, value?, from?, copy?, fx? }
 //   mode(다중 선택·사람·관계형): 없음 = 새 값으로 · 'add' 추가 · 'remove' 제거 · 'toggle' 있으면 빼고 없으면 넣기
 //   src: 없음 = 정한 값(value) · 'clear' 비우기 · 'today'·'now' 날짜 · 'this' 관계형에 누른 행 · 'made' 관계형에 from 단계가 만든 페이지
@@ -51,7 +51,7 @@ function btnNormStep(s, i, seen) {
     if (n.target === 'db') {
       n.db = str(s.db)
       n.where = (Array.isArray(s.where) ? s.where : []).filter((f) => isObj(f) && str(f.prop) && str(f.op)).slice(0, 20)
-        .map((f) => ({ prop: f.prop, op: f.op, value: typeof f.value === 'number' || typeof f.value === 'boolean' ? String(f.value) : str(f.value) }))
+        .map((f) => ({ prop: f.prop, op: f.op, value: typeof f.value === 'number' || typeof f.value === 'boolean' ? String(f.value) : str(f.value), ...datePartOf(f) }))
       if (s.whereOp === 'or') n.whereOp = 'or'
     }
   }
@@ -512,16 +512,17 @@ function btnStepsDialog(o) {
   const whereEl = (s) => {
     const tdb = dbPageOf(s.db), box = h('div', { class: 'dbb-where' })
     if (!tdb) return box
-    const props = tdb.db.props.filter((x) => x.type !== 'button' && FILTER_OPS[opKind(x.type)])
+    const props = tdb.db.props.filter((x) => x.type !== 'button' && FILTER_OPS[opKind(x)])
     s.where = s.where || []
     s.where.forEach((f, j) => {
       const p = propById(tdb, f.prop)
-      const ops = p ? FILTER_OPS[opKind(p.type)] : []
+      const ops = p ? FILTER_OPS[opKind(p)] : []
       const row = h('div', { class: 'dbb-cond' }, h('span', { class: 'dbb-lb' }, j ? (s.whereOp === 'or' ? tt('또는') : tt('그리고')) : tt('조건')),
-        sel(f.prop, props.map((x) => [x.id, x.name]), (v) => { const np = propById(tdb, v); s.where[j] = { prop: v, op: FILTER_OPS[opKind(np.type)][0][0], value: '' }; paint() }),
+        sel(f.prop, props.map((x) => [x.id, x.name]), (v) => { s.where[j] = newFilterCond(propById(tdb, v)); paint() }),
+        p && hasDatePart(p, f.op) && sel(f.part || '', DATE_PARTS, (v) => { if (v) f.part = v; else delete f.part }),
         sel(f.op, ops.map(([k, l]) => [k, l]), (v) => { f.op = v; paint() }))
       if (p && !NO_VALUE_OPS.has(f.op)) {
-        const k = opKind(p.type)
+        const k = opKind(p)
         if (k === 'option' || k === 'multi') row.append(sel(f.value, [['', tt('— 옵션 —')], ...propOpts(p).map((o) => [o.id, o.name || ' '])], (v) => { f.value = v }))
         else if (k === 'date') { const di = h('input', { type: 'date', onchange: () => { f.value = di.value } }); di.value = datePart(f.value) || ''; row.append(di) }
         else row.append(inp(f.value, tt('값'), (v) => { f.value = v }, 'dbb-val'))
@@ -529,7 +530,7 @@ function btnStepsDialog(o) {
       row.append(btn('×', () => { s.where.splice(j, 1); paint() }, 'mini', tt('조건 삭제')))
       box.append(row)
     })
-    const acts = h('div', { class: 'dbb-cond' }, props.length ? btn(tt('+ 조건 추가'), () => { const x = props[0]; s.where.push({ prop: x.id, op: FILTER_OPS[opKind(x.type)][0][0], value: '' }); paint() }, 'mini add') : null)
+    const acts = h('div', { class: 'dbb-cond' }, props.length ? btn(tt('+ 조건 추가'), () => { s.where.push(newFilterCond(props[0])); paint() }, 'mini add') : null)
     if (s.where.length > 1) acts.append(sel(s.whereOp || 'and', [['and', tt('모두 맞는 페이지')], ['or', tt('하나라도 맞는 페이지')]], (v) => { if (v === 'or') s.whereOp = 'or'; else delete s.whereOp; paint() }))
     if (!s.where.length) acts.append(h('span', { class: 'dbb-hint' }, tt('조건이 없으면 모든 페이지를 바꿉니다')))
     box.append(acts)

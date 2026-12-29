@@ -50,7 +50,7 @@ async function cloudConnectFlow(link = null, signal = null, choose = false) {
   // 저장 대상이 이 HTML 파일에서 클라우드로 바뀌었다: 이 파일에는 더 이상 저장되지 않는다는 것까지 알린다(cloudLocalNote).
   // 이 파일에도 함께 저장하면 그렇게 알린다
   if (window.offidiaMobile) toast(tt('{target}에 연결했습니다. 편집 내용이 실시간으로 저장됩니다', { target: handleLabel(hd) }), 4000)
-  else if (MIRROR.handle) toast(tt('{target}에 연결했습니다. 편집 내용이 클라우드와 이 HTML 파일에 함께 저장됩니다', { target: handleLabel(hd) }), 6000)
+  else if (mirrorOk()) toast(tt('{target}에 연결했습니다. 편집 내용이 클라우드와 이 HTML 파일에 함께 저장됩니다', { target: handleLabel(hd) }), 6000)
   else toast(tt('{target}에 연결했습니다. 이제 편집 내용은 이 HTML 파일이 아니라 클라우드에 저장됩니다', { target: handleLabel(hd) }), 6000)
   return true
 }
@@ -62,7 +62,7 @@ async function cloudOtherConnect(other) {
   if (!ok || !mirrorRemote()) return ok
   const hd = F.handle
   await mirrorApplyAsk()
-  if (F.handle === hd && MIRROR.handle) toast(tt('{target}에 연결했습니다. 편집 내용이 서버와 이 HTML 파일에 함께 저장됩니다', { target: handleLabel(hd) }), 6000)
+  if (F.handle === hd && mirrorOk()) toast(tt('{target}에 연결했습니다. 편집 내용이 서버와 이 HTML 파일에 함께 저장됩니다', { target: handleLabel(hd) }), 6000)
   return ok
 }
 
@@ -384,6 +384,13 @@ function cloudMenuItem() {
 function cloudCopyMenuItems() {
   if (!F.handle || !F.handle.cloud || window.offidiaMobile) return []
   return [...mirrorMenuItems(), { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy }]
+}
+/** 로컬 파일이나 이 페이지를 내준 서버에 이어져 있을 때: 연결을 먼저 끊지 않고 바로 클라우드(WebDAV 주소)로 옮긴다.
+ *  취소하면 지금 연결이 그대로 남는다(새 연결이 될 때 adopt가 바꾼다). 이 HTML 파일에 저장해 왔으면 대화상자의 함께 저장이 켜진 채 열린다(cloudMirrorRow) */
+function cloudFromFileMenuItem() {
+  const hd = F.handle
+  if (!hd || hd.cloud || hd.davTarget || window.offidiaMobile) return null
+  return { label: tt('클라우드에 연결…'), icon: 'cloud', hint: 'Dropbox · Google Drive · WebDAV', action: () => void cloudConnectFlow(null, null, true) }
 }
 /** 이어 둔 클라우드 파일이 있을 때: 열 때 묻지 않고 바로 잇기(스위치) */
 function cloudAutoMenuItem() {

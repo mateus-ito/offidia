@@ -1,5 +1,5 @@
 // ---- 블록 명령 (Ctrl+/): 지금 블록이나 고른 블록의 메뉴를 열고, 입력으로 걸러 고른다 -------------
-let blockCmd = null // 열려 있는 동안 { input }
+let blockCmd = null // 열려 있는 동안 { input, row }
 /** 단축키의 대상 블록: 고른 블록이 있으면 그것들, 없으면 캐럿이 있는 블록. */
 function shortcutTarget() {
   const heads = selHeads()
@@ -38,10 +38,11 @@ function openBlockCmd() {
   ]
   const rect = row.getBoundingClientRect()
   const input = h('input', { class: 'menu-filter', placeholder: tt('블록 명령 걸러 찾기…'), spellcheck: 'false', 'aria-label': tt('블록 명령') })
+  const v = viewBox()
   input.style.left = popX(rect, 248) + 'px'
-  input.style.top = Math.max(8, Math.min(rect.bottom + 4, innerHeight - 48)) + 'px'
+  input.style.top = Math.max(v.top + 8, Math.min(rect.bottom + 4, v.bottom - 48)) + 'px'
   document.body.append(input)
-  const ctx = { input }
+  const ctx = { input, row }
   const m = openMenu(input.getBoundingClientRect(), all, { keyboard: true, onClose: () => {
     if (blockCmd === ctx) blockCmd = null
     input.remove()
@@ -52,8 +53,8 @@ function openBlockCmd() {
   blockCmd = ctx
   input.addEventListener('input', () => {
     if (menu !== m) return
-    const q = input.value.trim().toLowerCase()
-    fillMenu(q ? all.filter((it) => !it.section && (it.label + ' ' + (it.kw || '')).toLowerCase().includes(q)) : all)
+    const q = uiFold(input.value.trim())
+    fillMenu(q ? all.filter((it) => !it.section && uiFold(it.label + ' ' + (it.kw || '')).includes(q)) : all)
   })
   input.addEventListener('blur', () => setTimeout(() => { if (menu === m && document.activeElement !== input) closeMenu() }, 0))
   input.focus({ preventScroll: true })

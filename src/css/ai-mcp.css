@@ -1,7 +1,7 @@
 /* ---- MCP 서버 (ai-mcp.js): 설정 창 › MCP 에 바로 놓는 칸. 줄 · 구획 배치는 settings.css, 주소 · 토큰 칸 · 상태 글은 ai-providers.css ---- */
 .mcp-status{color:var(--muted)}
 .mcp-title{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st-sec.mcp-srv .st-sec-head h3{flex:1;min-width:0}
+.st-sec.mcp-srv .st-sec-head h3,.st-sec.ai-custom .st-sec-head h3{flex:1;min-width:0}
 .st-sec-end .mcp-del{flex:none;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--faint);cursor:pointer;padding:0}
 .st-sec-end .mcp-del:hover{background:var(--hover);color:var(--danger)}
 .st-sec-end .mcp-del .icn{width:14px;height:14px}

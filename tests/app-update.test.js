@@ -66,6 +66,8 @@ const closeSettings = async (page) => { if (await page.$('.modal.st')) { await p
     await T.page.waitForTimeout(5500)
     eq('자동화 브라우저 · 설정 없음 → GitHub에 묻지 않는다', T.srv.hits.api, 0)
     ok((await badge(T.page)).hidden, '배지는 숨어 있다')
+    await T.page.click('.ws-actions .ws-settings'); await T.page.waitForSelector('.modal.st')
+    ok(await T.page.evaluate(() => { const d = document.querySelector('.st-item[data-page="about"] .st-dot'); return !!d && d.hidden && getComputedStyle(d).display === 'none' }), '설정 창: 새 버전이 없으면 정보 · 업데이트 옆 점은 숨김')
     ok(!T.errs.length, '콘솔 오류 없음', T.errs)
     await T.browser.close()
   }
@@ -88,9 +90,12 @@ const closeSettings = async (page) => { if (await page.$('.modal.st')) { await p
     await p2.evaluate((r) => { localStorage.setItem('offidia:update', JSON.stringify({ ...r, at: Date.now() + 1 })); localStorage.setItem('offidia:update:someone/fork', JSON.stringify({ ...r, at: Date.now() + 1 })) }, rec('someone/fork'))
     await page.waitForTimeout(500)
     ok((await badge(page)).hidden, '다른 창: 다른 저장소의 결과로는 배지가 뜨지 않는다')
+    await page.click('.ws-actions .ws-settings'); await page.waitForSelector('.modal.st')
+    ok(await page.evaluate(() => document.querySelector('.st-item[data-page="about"] .st-dot')?.hidden === true), '설정 창을 연 채: 다른 저장소의 결과로는 점이 숨겨져 있다')
     await p2.evaluate((r) => localStorage.setItem('offidia:update:cr545l/offidia', JSON.stringify(r)), rec('cr545l/offidia'))
     await page.waitForSelector('.topbar .upd-badge:not([hidden])', { timeout: 3000 })
     ok(true, '다른 창: 이 저장소의 결과는 배지로 반영된다')
+    ok(await page.evaluate(() => { const d = document.querySelector('.st-item[data-page="about"] .st-dot'); return !!d && !d.hidden && d.title.includes('9.9.9') && d.getAttribute('aria-label').includes('9.9.9') && getComputedStyle(d).display !== 'none' }), '설정 창을 연 채: 이 저장소의 새 버전은 정보 · 업데이트 옆 점을 바로 켠다')
     eq('GitHub에는 묻지 않았다(자동 확인 꺼짐)', T.srv.hits.api, 0)
     ok(!T.errs.length, '콘솔 오류 없음', T.errs)
     await T.browser.close()
@@ -117,6 +122,8 @@ const closeSettings = async (page) => { if (await page.$('.modal.st')) { await p
     await openAbout(page)
     const row = await page.locator('.st-row[data-key="version"]').innerText()
     ok(row.includes('새 버전 9.9.9이 있습니다') && await page.locator('.st-row[data-key="version"] button.primary:has-text("업데이트…")').count() === 1, '설정 창: 새 버전과 업데이트… 단추', row)
+    const dot = await page.evaluate(() => { const d = document.querySelector('.st-item[data-page="about"] .st-dot'), r = d && d.getBoundingClientRect(), ir = d && d.closest('.st-item').getBoundingClientRect(), c = d && getComputedStyle(d).backgroundColor, m = c && /rgb\((\d+), (\d+), (\d+)\)/.exec(c); return d && { hidden: d.hidden, display: getComputedStyle(d).display, title: d.title, label: d.getAttribute('aria-label'), gap: ir.right - r.right, blue: !!m && +m[3] > +m[1] && +m[3] > +m[2] } })
+    ok(dot && !dot.hidden && dot.display !== 'none' && dot.title.includes('9.9.9') && dot.label.includes('9.9.9') && dot.gap >= 0 && dot.gap <= 20 && dot.blue, '설정 창: 정보 · 업데이트 옆 파란 알림 점', dot)
     await closeSettings(page)
 
     // 배지를 누르면 노트 · 안내 · 내려받기

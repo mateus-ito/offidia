@@ -86,8 +86,8 @@ const H = require('./lib/harness'), { ok, eq } = H
     ok(await page.evaluate((id) => { const v = JSON.parse(localStorage.getItem('offidia:draft:' + id) || 'null'); return !!v && v.body.includes('셋째') }, d3.docId), 'unsaved changes are kept as a draft of that document')
     // 언어를 바꾸면 창을 다시 연다: 저장하지 않은 새 문서면 먼저 묻는다
     await page.keyboard.type('넷째'); await page.waitForTimeout(300)
-    await openDocMenu(); await page.click('.menu.doc-menu .item:has-text("설정")'); await page.waitForSelector('.modal.st') // 설정 창 › 환경설정 › 언어
-    await page.click('.st-item[data-page="prefs"]')
+    await openDocMenu(); await page.click('.menu.doc-menu .item:has-text("설정")'); await page.waitForSelector('.modal.st') // 설정 창 › 일반 › 언어
+    await page.click('.st-item[data-page="general"]')
     await page.selectOption('.st-row[data-key="lang"] select', 'en'); await page.waitForSelector('.modal .acts')
     eq('changing language asks first', await modalTitle(), '저장하지 않은 새 문서')
     await page.click('.modal .acts button:has-text("취소")'); await page.waitForTimeout(200)

@@ -6,7 +6,7 @@
 const isMermaid = (b) => b.type === 'code' && str(b.lang).toLowerCase().trim() === 'mermaid'
 const MMD_MODES = [['code', tt('코드')], ['split', tt('나란히')], ['preview', tt('미리보기')]]
 /** 빈 블록 안내의 예시 코드: 문법은 그대로, 노드 글만 화면 언어로 */
-const MMD_EXAMPLE = { ko: 'graph TD; A[시작] --> B{확인}', zh: 'graph TD; A[开始] --> B{检查}', ja: 'graph TD; A[開始] --> B{確認}', ar: 'graph TD; A[بداية] --> B{تحقق}', he: 'graph TD; A[התחלה] --> B{בדיקה}' }[UI_LANG] || 'graph TD; A[Start] --> B{Check}' // i18n-ignore — 예시 코드
+const MMD_EXAMPLE = { ko: 'graph TD; A[시작] --> B{확인}', zh: 'graph TD; A[开始] --> B{检查}', ja: 'graph TD; A[開始] --> B{確認}', de: 'graph TD; A[Start] --> B{Prüfen}', pt: 'graph TD; A[Início] --> B{Verificar}', ro: 'graph TD; A[Început] --> B{Verificare}', ar: 'graph TD; A[بداية] --> B{تحقق}', he: 'graph TD; A[התחלה] --> B{בדיקה}' }[UI_LANG] || 'graph TD; A[Start] --> B{Check}' // i18n-ignore — 예시 코드
 const MMD_CDN_KEY = 'offidia:mermaid-cdn'
 const MMD_CDN_URL = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js'
 const mmdCdnOn = () => lsGet(MMD_CDN_KEY, false) === true

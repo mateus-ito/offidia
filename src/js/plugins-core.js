@@ -9,7 +9,7 @@
 // · 안전 모드: 이 브라우저에서 플러그인을 모두 멈춘다(설정 › 플러그인의 스위치, 또는 주소 뒤에 ?plugins=off).
 // · 설치할 꾸러미: { manifest, main, styles? } JSON 파일 하나, 또는 manifest.json + main.js (+ styles.css) — 파일로 고르거나 주소로 받는다.
 //   manifest: { id, name, version, api?, minAppVersion?, author?, url?, description?, permissions? }
-//   permissions: 'doc:read'(문서 읽기) · 'doc:write'(문서 바꾸기) · 'ai'(이 브라우저에 설정한 AI 프로바이더로 요청 — 키는 보이지 않는다) ·
+//   permissions: 'linked:read'(연결한 데이터베이스 · 페이지 읽기) · 'linked:write'(그것 바꾸기 — plugins-data.js) · 'doc:read'(문서 읽기) · 'doc:write'(문서 바꾸기) · 'ai'(이 브라우저에 설정한 AI 프로바이더로 요청 — 키는 보이지 않는다) ·
 //   'net:https://호스트[:포트]'(그 주소로 요청 — 호스트 앞에 *. 를 붙이면 하위 도메인까지)
 // · 받는 곳: 꾸러미 · manifest.json의 주소, 그 폴더, GitHub 저장소 · 폴더 주소(raw.githubusercontent.com으로 바꿔 받는다), 플러그인 목록(catalog.json).
 //   설정 › 플러그인의 둘러보기는 목록을 열 때마다 새로 받는다(기억하지 않는다). 기본 목록은 PLG_CATALOG.
@@ -20,7 +20,7 @@ const PLG_SAFE_KEY = 'offidia:plugins:off' // true면 이 브라우저에서 플
 const PLG_LIMIT = { main: 2e6, styles: 5e5, data: 256e3, trust: 500 }
 const PLG_ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
 const PLG_VER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-const PLG_PERMS = ['doc:read', 'doc:write', 'ai']
+const PLG_PERMS = ['linked:read', 'linked:write', 'doc:read', 'doc:write', 'ai']
 const PLG_DOCS = 'https://github.com/' + UPDATE_REPO + '/blob/main/docs/plugins.md'
 const PLG_CATALOG = 'https://github.com/cr545l/offidia-plugin-demo' // 둘러보기의 기본 플러그인 목록(그 저장소의 catalog.json)
 const PLG_CATALOG_KEY = 'offidia:plugins:catalog' // 이 브라우저에서 바꾼 목록 주소
@@ -203,6 +203,7 @@ function plgUsedIn(doc) {
   const walk = (pages) => {
     for (const p of Array.isArray(pages) ? pages : []) {
       for (const b of (p && p.blocks) || []) if (b.type === 'plugin' && b.plugin) used.add(b.plugin)
+      for (const m of Object.values((p && p.db && isObj(p.db.layout) && p.db.layout.mods) || {})) if (m && m.plugin) used.add(m.plugin) // 행 레이아웃의 모듈
       for (const v of (p && p.db && p.db.views) || []) if (v && v.type === 'plugin' && v.plugin) used.add(v.plugin) // 플러그인 데이터베이스 보기
     }
   }
@@ -337,6 +338,8 @@ async function plgFetch(url) {
 }
 /** 권한 하나를 사람이 읽을 글로 */
 function plgPermText(p) {
+  if (p === 'linked:read') return tt('블록 · 보기에 연결한 데이터베이스와 페이지, 블록이 놓인 페이지의 제목과 속성을 읽습니다')
+  if (p === 'linked:write') return tt('편집 모드에서 연결한 데이터베이스의 행과 연결한 페이지, 블록이 놓인 페이지의 제목과 속성을 바꿉니다(실행 취소할 수 있습니다)')
   if (p === 'doc:read') return tt('문서의 모든 페이지와 내용을 읽습니다')
   if (p === 'doc:write') return tt('편집 모드에서 페이지 · 블록 · 데이터베이스 행을 더하고 바꾸고 지웁니다(실행 취소할 수 있습니다)')
   if (p === 'ai') return tt('이 브라우저에 설정한 AI 프로바이더로 요청을 보냅니다. 플러그인은 키를 보지 못하고, 요금은 그 프로바이더 계정에 듭니다.')
@@ -346,7 +349,7 @@ function plgPermText(p) {
 /** 설치 · 허용 전에 보이는 내용: 이름 · 만든 사람 · 설명 · 권한(업데이트면 새로 생긴 권한 표시) · 코드 sha256 · 주의 */
 function plgReviewBody(rec, old) {
   const m = rec.manifest, perms = m.permissions || [], had = new Set((old && old.manifest.permissions) || [])
-  const net = perms.some((p) => p.startsWith('net:')), read = perms.includes('doc:read')
+  const net = perms.some((p) => p.startsWith('net:')), read = perms.includes('doc:read'), linked = perms.includes('linked:read')
   return h('div', { class: 'plg-review' },
     h('div', { class: 'plg-rv-head' }, svgIcon('puzzle'), h('b', null, m.name), h('span', { class: 'plg-ver' }, old && old.manifest.version !== m.version ? old.manifest.version + ' → ' + m.version : m.version),
       m.author && h('span', { class: 'plg-by' }, tt('만든 사람: {author}', { author: m.author }))),
@@ -354,10 +357,11 @@ function plgReviewBody(rec, old) {
     h('div', { class: 'plg-rv-sec' }, tt('이 플러그인이 할 수 있는 일')),
     h('ul', { class: 'plg-perms' },
       h('li', { class: 'plg-perm-base' }, svgIcon('lock'), tt('격리된 틀 안에서만 실행됩니다. 이 브라우저의 AI 키 · 토큰 · 다른 파일과 offidia 화면에는 닿을 수 없습니다.')),
-      perms.length ? perms.map((p) => h('li', { class: old && !had.has(p) ? 'plg-perm-new' : null }, svgIcon(p.startsWith('net:') ? 'globe' : p === 'doc:read' ? 'eye' : p === 'ai' ? 'sparkles' : 'pencil'),
+      perms.length ? perms.map((p) => h('li', { class: old && !had.has(p) ? 'plg-perm-new' : null }, svgIcon(p.startsWith('net:') ? 'globe' : p === 'doc:read' || p === 'linked:read' ? 'eye' : p === 'ai' ? 'sparkles' : 'pencil'),
         plgPermText(p), old && !had.has(p) && h('span', { class: 'plg-new' }, tt('새 권한'))))
         : h('li', null, svgIcon('check'), tt('문서를 읽지 않습니다. 자기 블록의 데이터만 씁니다.'))),
     read && net && h('p', { class: 'plg-warn' }, svgIcon('triangle-alert'), tt('문서를 읽고 바깥 주소에 요청을 보낼 수 있으므로 문서 내용을 그 주소로 보낼 수 있습니다.')),
+    !read && linked && net && h('p', { class: 'plg-warn' }, svgIcon('triangle-alert'), tt('연결한 데이터베이스와 페이지의 내용을 바깥 주소로 보낼 수 있습니다.')),
     h('p', { class: 'x-note' }, tt('믿을 수 있는 곳의 플러그인만 설치하세요. 설치하면 코드가 이 HTML 파일에 담겨 파일과 함께 다닙니다.')),
     h('p', { class: 'x-note plg-sha' }, tt('코드 sha256: {sha}', { sha: rec.sha })))
 }
@@ -377,13 +381,18 @@ async function plgInstall(bundle) {
   const ok = await modal({ title: old ? tt('플러그인 업데이트') : tt('플러그인 설치'), body: plgReviewBody(rec, old),
     actions: [{ label: tt('취소'), value: false }, { label: old ? tt('업데이트') : tt('설치'), value: true, primary: true }] })
   if (!ok || !needEdit()) return false
+  plgPut(rec)
+  toast(old ? tt('{name}을(를) {version}(으)로 업데이트했습니다', { name: rec.manifest.name, version: rec.manifest.version }) : tt('{name}을(를) 설치했습니다', { name: rec.manifest.name }), 4000)
+  return true
+}
+/** 사용자가 검토하고 받아들인 플러그인을 이 문서에 넣는다(같은 id면 바꾼다) */
+function plgPut(rec) {
+  const old = plgById(rec.id)
   plgTrust(rec.sha)
   PLR.errors.delete(rec.id)
   const list = PLG.list.filter((p) => p !== old)
   if (old) { rec.off = old.off; list.splice(PLG.list.indexOf(old), 0, rec) } else list.push(rec)
   plgSetList(list, true)
-  toast(old ? tt('{name}을(를) {version}(으)로 업데이트했습니다', { name: rec.manifest.name, version: rec.manifest.version }) : tt('{name}을(를) 설치했습니다', { name: rec.manifest.name }), 4000)
-  return true
 }
 /** 허용하지 않은 플러그인을 검토하고 허용한다(이 브라우저에만 남는다 — 파일은 바뀌지 않는다) */
 async function plgAllow(rec) {

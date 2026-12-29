@@ -1,14 +1,19 @@
 // ---- 목록 · 갤러리 ----------------------------------------------------------------
 function listView(dbp, view, rows, edit) {
   const body = h('div', { class: 'db-body db-list' })
-  const shown = visibleProps(dbp, view).filter((p) => p.type !== 'title')
+  // 제목도 보기의 속성 순서를 따른다: 제목보다 앞선 속성은 왼쪽(.lp.pre), 뒤의 속성은 오른쪽
+  const all = visibleProps(dbp, view), ti = all.findIndex((p) => p.type === 'title')
+  const before = all.slice(0, ti), after = all.slice(ti + 1), shown = [...before, ...after]
   const mkRow = (r) => {
     const t = h('span', { class: 'lt' }, titleView(r) || h('span', { class: 'faint' }, tt('제목 없음')))
     const checks = shown.filter((p) => statusAsCheck(view, p)) // 상태를 체크박스로(노션의 체크리스트): 제목 앞에
+    const vals = (ps) => ps.filter((p) => !isEmptyVal(r, p) && !checks.includes(p)).map((p) => h('span', { class: 'cp t-' + p.type, title: p.name }, renderValue(r, p, { view })))
+    const pre = vals(before)
     const li = h('div', { class: 'db-li', dataset: { row: r.id }, onclick: (e) => rowClick(e, r.id, e.currentTarget) },
       checks.map((p) => h('span', { class: 'li-ck t-status', title: p.name }, renderValue(r, p, { view }))),
+      pre.length ? h('span', { class: 'lp pre' }, pre) : null,
       h('span', { class: 'li-ic' }, pageIcon(r)), t,
-      h('span', { class: 'lp' }, shown.filter((p) => !isEmptyVal(r, p) && !checks.includes(p)).map((p) => h('span', { class: 'cp t-' + p.type, title: p.name }, renderValue(r, p, { view })))),
+      h('span', { class: 'lp' }, vals(after)),
       edit && rowMoreBtn(r.id))
     return li
   }

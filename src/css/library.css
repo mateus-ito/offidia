@@ -15,4 +15,4 @@
 .lib-row .lib-star.on{color:#e0a100}
 .lib-row .lib-star.on .icn{fill:currentColor}
 .lib-row .lib-star .icn{width:16px;height:16px}
-@media (hover:none){.lib-row .lib-star{opacity:1}}
+@media (max-width:760px),(hover:none){.lib-row .lib-star{opacity:1}}

@@ -54,7 +54,7 @@
 .sh-set{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:4px 6px;margin-inline-start:-6px;border-radius:5px;cursor:pointer}
 .sh-set:hover{background:var(--hover);color:var(--fg)}
 .sh-set svg{width:15px;height:15px}
-/* 설정 › 기기 간 동기화의 지금 상태 */
+/* 설정 › 공유와 동기화의 지금 상태 */
 .p2p-now{display:block;margin-top:4px;color:var(--muted)}
 /* 일반 사용 권한 메뉴는 팝오버(.dbpop, z-index 55) 위에 */
 .menu.share-access-menu{z-index:60}

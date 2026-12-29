@@ -15,10 +15,11 @@
 // · 저장 자리(localStorage. 문서 · 저장 파일 · 내보내기에는 들어가지 않는다):
 //     offidia:cloud-apps            { dropbox: { appKey }, gdrive: { clientId, clientSecret } } — 대화상자에서 넣은 앱 키
 //     offidia:cloud-auth:<공급자>    { refresh, access, exp, account } — 로그인 토큰
-//     offidia:cloud-link:<시작 docId> { p, id, name, auto?, mirror?, ahead? } — 이 HTML 파일로 열면 이어 붙을 클라우드 파일.
+//     offidia:cloud-link:<시작 docId> { p, id, name, auto?, mirror?, ahead?, fp? } — 이 HTML 파일로 열면 이어 붙을 클라우드 파일.
+//       HTML 파일마다 따로 남긴다: 실제로 읽는 자리는 뒤에 이 파일 위치의 표가 붙은 것이 먼저다(linkRead).
 //       시작 docId는 부팅 때 문서의 것(cloudHome)이다. 클라우드에서 다른 문서를 열어도 이 파일을 다시 열면 그 문서로 이어진다.
 //       auto: 열 때 묻지 않고 잇는다(띠에서 "다음부터 묻지 않고 연결"을 골랐다). 없으면 열 때마다 먼저 묻는다.
-//       mirror: 이 HTML 파일에도 함께 저장한다 · ahead: 이 HTML 파일에 클라우드에 아직 없는 내용이 있다(cloud-mirror.js).
+//       mirror: 이 HTML 파일에도 함께 저장한다 · ahead: 이 HTML 파일에 클라우드에 아직 없는 내용이 있다 · fp: 이 HTML 파일에 마지막으로 쓴 문서의 지문(cloud-mirror.js).
 //   file:// 로 연 HTML들은 저장소를 함께 쓴다(Chrome). 그래서 권한을 가장 좁게 받는다:
 //   Dropbox는 App folder(앱 폴더만), Google은 drive.file(offidia가 만든 파일만).
 const CLOUD_BUILTIN = { dropbox: { appKey: '' }, gdrive: { clientId: '', clientSecret: '' } }
@@ -29,6 +30,21 @@ const CLOUD_TIMEOUT = 20000, CLOUD_UPLOAD_TIMEOUT = 120000
 const CLOUD_APPS_KEY = 'offidia:cloud-apps'
 let cloudHome = '' // 부팅 때 문서의 docId (boot에서 정한다)
 let cloudResuming = null
+// 이어 둔 곳의 기록(cloud-link · dav-link)은 HTML 파일마다 따로 남긴다. 사본은 docId가 같고 file:// 로 연 파일들은 저장소를 함께 쓰므로,
+// docId 자리 하나만 쓰면 나중에 이은 파일이 앞 파일의 기록을 덮어 다른 파일의 클라우드 파일을 보이고 거기에 이었다.
+// · <열쇠>:<이 파일 위치의 표> — 이 파일의 기록. false면 이 파일에서 연결을 잊었다(같은 docId의 다른 파일 기록을 따라가지 않는다)
+// · <열쇠> — 마지막으로 남긴 기록. 이 파일의 기록이 없을 때만 본다(옮기거나 이름을 바꾼 파일 · 내려받은 사본 · 예전 버전이 남긴 기록)
+const LINK_AT = ':' + cyrb53(location.origin + location.pathname).toString(36)
+/** 이 파일의 기록이 아직 없어 마지막 기록(다른 HTML 파일의 것일 수 있다)을 본다 */
+const linkBorrowed = (k) => lsGet(k + LINK_AT, null) === null
+function linkRead(k) { const own = lsGet(k + LINK_AT, null); return own !== null ? own : lsGet(k, null) }
+const linkSame = (a, b) => isObj(a) && isObj(b) && a.p === b.p && a.id === b.id && a.url === b.url
+/** 이 파일의 기록을 남긴다. l이 null이면 잊는다: 다른 파일이 다른 곳에 이어 남긴 기록은 건드리지 않는다 */
+function linkWrite(k, l) {
+  const old = linkRead(k)
+  lsSet(k + LINK_AT, l || false)
+  if (l || linkSame(old, lsGet(k, null))) lsSet(k, l)
+}
 const cloudLinkKey = () => 'offidia:cloud-link:' + (cloudHome || S.doc.docId)
 const cloudAuthKey = (id) => 'offidia:cloud-auth:' + id
 
@@ -170,24 +186,24 @@ function cloudHandle(id, ref, signal = null) {
 }
 
 // ---- 이 HTML 파일이 이어 붙을 클라우드 파일 ----
-function cloudLink() { const l = lsGet(cloudLinkKey(), null); return isObj(l) && CLOUD[l.p] && typeof l.id === 'string' && l.id ? l : null }
+function cloudLink() { const l = linkRead(cloudLinkKey()); return isObj(l) && CLOUD[l.p] && typeof l.id === 'string' && l.id ? l : null }
 /** 이 HTML 파일이 이어 붙을 파일로 기억한다. auto를 주지 않으면 같은 파일일 때 원래 값(열 때 묻지 않고 잇기)을 그대로 둔다.
- *  같은 파일이면 이 HTML 파일에도 함께 저장하기(mirror)와 이 파일이 앞서 있다는 표시(ahead)도 그대로 둔다(cloud-mirror.js) */
+ *  같은 파일이면 이 HTML 파일에도 함께 저장하기(mirror)와 이 파일이 앞서 있다는 표시(ahead) · 이 파일의 지문(fp)도 그대로 둔다(cloud-mirror.js) */
 function cloudRemember(hd, auto) {
   const old = cloudLink(), same = !!(old && old.p === hd.cloud && old.id === hd.ref.id)
   const on = auto != null ? !!auto : !!(same && old.auto)
-  lsSet(cloudLinkKey(), { p: hd.cloud, id: hd.ref.id, name: hd.name, ...(hd.ref.path ? { path: hd.ref.path } : null), ...(on ? { auto: true } : null),
-    ...(same && old.mirror ? { mirror: true } : null), ...(same && old.ahead ? { ahead: true } : null) })
+  linkWrite(cloudLinkKey(), { p: hd.cloud, id: hd.ref.id, name: hd.name, ...(hd.ref.path ? { path: hd.ref.path } : null), ...(on ? { auto: true } : null),
+    ...(same && old.mirror ? { mirror: true } : null), ...(same && old.ahead ? { ahead: true } : null), ...(same && old.fp ? { fp: old.fp } : null) })
 }
 function cloudSetAuto(on) {
   const l = cloudLink()
   if (!l) return
   const { auto, ...rest } = l
-  lsSet(cloudLinkKey(), on ? { ...rest, auto: true } : rest)
+  linkWrite(cloudLinkKey(), on ? { ...rest, auto: true } : rest)
 }
 function cloudForget() {
-  lsSet(cloudLinkKey(), null); mirrorForgetCarried()
-  for (const k of cloudCarried) lsSet(k, null)
+  linkWrite(cloudLinkKey(), null); mirrorForgetCarried()
+  for (const k of cloudCarried) linkWrite(k, null)
   cloudCarried.clear()
 }
 // 지금 문서를 담아 새로 쓴 HTML 파일(업데이트 적용 · 새 버전 사본)을 열면 부팅 docId는 지금 문서의 것이다. 클라우드에서 이 파일과 다른 문서를
@@ -196,10 +212,10 @@ function cloudForget() {
 const cloudCarried = new Set()
 function cloudLinkCarry() {
   const l = cloudLink(), docId = S.doc.docId
-  if (!l || !(F.handle && F.handle.cloud) || !docId || docId === cloudHome) return
+  if (!l || !(F.handle && F.handle.cloud) || !docId) return
   const k = 'offidia:cloud-link:' + docId
-  lsSet(k, l)
-  cloudCarried.add(k)
+  linkWrite(k, l) // docId가 그대로여도 다시 남긴다: 다른 자리에 내려받은 사본은 마지막 기록을 보는데, 그사이 다른 파일이 덮었을 수 있다
+  if (docId !== cloudHome) cloudCarried.add(k)
 }
 // 앱이 스스로 이 탭을 다시 열 때(업데이트 적용 · 언어 바꾸기): 그때 클라우드에 이어져 있었으면 다시 연 뒤 묻지 않고 잇는다.
 // 사용자가 파일을 새로 연 것이 아니다. 띠에서 다시 물으면 업데이트 뒤 연결이 끊긴 것으로 보였다. 이 탭(sessionStorage)에 한 번만 남긴다

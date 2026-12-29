@@ -38,7 +38,7 @@ const errs = []
   ok(await bg() === 'rgb(255, 255, 255)', 'forced light ignores system dark', await bg())
   // 설정 창 › 테마 → 시스템 설정
   await page.click('.ws-actions .ws-settings'); await page.waitForSelector('.modal.st')
-  await page.click('.st-item[data-page="prefs"]')
+  await page.click('.st-item[data-page="appearance"]')
   await page.click('.st-row[data-key="theme"] select')
   await page.click('.menu-sel .item:has-text("시스템 설정")')
   await page.keyboard.press('Escape'); await page.waitForSelector('.modal.st', { state: 'detached' })

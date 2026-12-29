@@ -805,12 +805,12 @@ function p2pWatchSettings(repaint) {
     const c = ST.cur
     if (!c || !c.back.isConnected || c.paint !== repaint) { P2P.views.delete(P2P.stView); P2P.stPaint = null; return }
     const a = document.activeElement
-    if (c.st.page !== 'p2p' || c.st.q || (a && a.closest('.st-main') && a.matches('input, textarea')) || $$('.modal-back').pop() !== c.back) return // 찾기 칸에 초점이 있는 것은 괜찮다
+    if (c.st.page !== 'p2p' || (c.st.full && c.st.list) || c.st.q || (a && a.closest('.st-main') && a.matches('input, textarea')) || !stOnTop(c)) return // 찾기 칸에 초점이 있는 것은 괜찮다
     repaint()
   }
   P2P.views.add(P2P.stView)
 }
-/** 설정 › 기기 간 동기화: 방 열기 · 들어가기 · 나가기는 상단 바의 공유 단추(share.js)로 옮겼다. 여기에는 그리로 가는 줄과 신호 릴레이만 */
+/** 설정 › 공유와 동기화: 기기 간 동기화 · 신호 릴레이. 방 열기 · 들어가기 · 나가기는 상단 바의 공유 단추(share.js)로 옮겼다. 여기에는 그리로 가는 줄과 신호 릴레이만 */
 function stP2p(repaint) {
   p2pWatchSettings(repaint)
   const ok = p2pAvailable(), n = p2pReadyPeers().length

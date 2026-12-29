@@ -396,7 +396,7 @@ function importMergeDoc(doc, parent) {
       for (const k of ['src', 'thumb', 'icon']) if (typeof u[k] === 'string') u[k] = asset(u[k])
       return u
     })
-    return fixParts(c)
+    return fixParts(plgNodeMapped(c, (id) => map.get(id) || id)) // 커스텀 블록의 데이터 연결
   }
   return doc.pages.map((p) => {
     const q = { ...p, id: map.get(p.id) || p.id, parent: p.parent ? map.get(p.parent) || p.parent : parent }
@@ -405,7 +405,7 @@ function importMergeDoc(doc, parent) {
     if (isObj(q.db) && Array.isArray(q.db.props) && q.db.props.some((x) => x.type === 'relation' && map.has(x.db))) q.db = { ...q.db, props: q.db.props.map((x) => (x.type === 'relation' && map.has(x.db) ? { ...x, db: map.get(x.db) } : x)) } // 관계형의 대상 DB
     if (isObj(q.db) && map.size && Array.isArray(q.db.props)) q.db = { ...q.db, props: btnRemapProps(q.db.props, (id) => map.get(id) || id) } // 버튼 단계가 가리키는 DB · 페이지 · 행
     if (isObj(q.db) && map.size && isObj(q.db.layout)) q.db = { ...q.db, layout: rowLayoutRemapped(q.db.layout, (id) => map.get(id) || id) } // 레이아웃 탭이 보여 주는 DB
-    if (isObj(q.db) && Array.isArray(q.db.views) && map.size) q.db = { ...q.db, views: q.db.views.map(subOpenFix) } // 하위 항목의 펼침 상태(subitems·deps 설정은 속성 id라 그대로 맞는다)
+    if (isObj(q.db) && Array.isArray(q.db.views) && map.size) q.db = { ...q.db, views: q.db.views.map((v) => plgNodeMapped(subOpenFix(v), (id) => map.get(id) || id)) } // 하위 항목의 펼침 상태(subitems·deps 설정은 속성 id라 그대로 맞는다)
     if (isObj(p.props)) q.props = rowProps(p)
     if (Array.isArray(p.comments)) q.comments = p.comments.map((t) => (t.block && bmap.has(t.block) ? { ...t, block: bmap.get(t.block) } : t))
     const owner = dbOf.get(p.parent)
@@ -678,7 +678,7 @@ function openImportDialog() {
     input.click() // 클릭(사용자 제스처) 안에서
     return true
   }
-  modal({ title: tt('가져오기'), body, actions: [{ label: tt('취소') }, { label: tt('노션에서…'), run: () => { void notionImportFlow({ parent: where.value || null }); return true } },
+  modal({ title: tt('가져오기'), icon: 'download', head: true, cls: 'xp imp', body, actions: [{ label: tt('취소') }, { label: tt('노션에서…'), run: () => { void notionImportFlow({ parent: where.value || null }); return true } },
     { label: tt('offidia에서…'), run: () => { offidiaPickFile({ parent: where.value || null }); return true } }, // 파일을 고른 뒤 페이지를 고른다(import-offidia.js)
     { label: tt('폴더 선택…'), run: () => pick(true) }, { label: tt('파일 선택…'), primary: true, run: () => pick(false) }] })
 }

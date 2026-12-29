@@ -18,6 +18,7 @@
 /* 키 · 주소 · 모델 칸 */
 .ai-key,.ai-base,.ai-model{font:inherit;font-size:14px;width:260px;max-width:100%;box-sizing:border-box;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);outline:none}
 .ai-key:focus,.ai-base:focus,.ai-model:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--sel)}
+.st-in.ai-name{width:260px}
 .ai-key,.ai-base{font-family:var(--mono);font-size:13px}
 .ai-keybox{position:relative;width:260px;max-width:100%}
 .ai-keybox .ai-key{width:100%;padding-inline-end:36px}

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { joinJs } from './i18n-pack.mjs'
 
 export const MARK = { doc: '<!--@build:doc-->\n', css: '<!--@build:css-->\n', js: '<!--@build:js-->\n' }
 export const DOC_OPEN = '<script type="application/offidia+json" id="offidia-doc">\n'
@@ -59,15 +60,16 @@ export function appVersion(srcDir, rev = revisionCount(srcDir)) {
 export const versionOf = (html) => { const m = VERSION_RE.exec(html); return m ? m[1] : null }
 
 /** src 폴더 → { html, doc, css, js, shell, version }. docOverride를 주면 src/doc.json 대신 그 글을 문서로 쓴다.
+ *  js 는 src 의 조각 그대로이고, html 에는 번역 사전들이 압축한 묶음 하나로 들어간다(tools/i18n-pack.mjs). pack: false 면 사전도 그대로 이어 붙인다.
  *  version: 넣을 앱 버전(없으면 appVersion(srcDir)). null 이면 버전 틀을 그대로 둔다(분할기가 옛 파일을 되돌릴 때). */
-export function assemble(srcDir, docOverride, { version } = {}) {
+export function assemble(srcDir, docOverride, { version, pack = true } = {}) {
   if (version === undefined) version = appVersion(srcDir)
   const shell = read(path.join(srcDir, 'index.html'))
   const doc = docOverride != null ? docOverride : read(path.join(srcDir, 'doc.json'))
   const css = readParts(path.join(srcDir, 'css'), '.css')
   const js = readParts(path.join(srcDir, 'js'), '.js')
   if (shell.includes('\r') || doc.includes('\r')) throw new Error('index.html 또는 doc.json에 CR(\\r)이 들어 있습니다')
-  const fill = { doc, css: css.map((p) => p.text).join(''), js: js.map((p) => p.text).join('') }
+  const fill = { doc, css: css.map((p) => p.text).join(''), js: joinJs(js, pack) }
   if (version != null) {
     const m = VERSION_RE.exec(fill.js)
     if (!m || !TEMPLATE_RE.test(m[1])) throw new Error(`src/js/core-base.js: const APP_VERSION = '주.부.x' 틀이 없습니다`)

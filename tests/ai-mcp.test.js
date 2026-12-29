@@ -220,10 +220,10 @@ const LONG = 'long_tool_' + 'x'.repeat(70)
   await page.click('.menu.ai-menu .item:has-text("MCP 서버…")')
   await page.waitForSelector('.modal.st .st-inner[data-page="mcp"]')
   eq('settings: menu opens the settings window on the MCP page', [await page.locator('.st-item[aria-current="page"]').getAttribute('data-page'), await page.locator('.st-main .st-title').textContent()], ['mcp', 'MCP'])
-  eq('settings: MCP page sits right under AI with the globe icon', await page.evaluate(() => {
+  eq('settings: MCP page sits right under Speech recognition with the globe icon', await page.evaluate(() => {
     const items = [...document.querySelectorAll('.st-item')].map((e) => e.dataset.page), i = items.indexOf('mcp')
     return [items[i - 1], document.querySelector('.st-item[data-page="mcp"] svg')?.dataset.icon]
-  }), ['ai', 'globe'])
+  }), ['stt', 'globe'])
   ok(/아직 MCP 서버가 없습니다/.test(await page.locator('.st-row[data-key="mcp-add"] .st-desc').textContent()), 'settings: empty note shown with no servers')
   ok(await focusHas('mcp-add'), 'settings: add button focused when there are no servers')
   await page.click('.mcp-add')

@@ -2,7 +2,7 @@
 const csvKeyOfRaw = (p, raw) => {
   raw = str(raw).trim()
   if (!raw) return ''
-  if (p.type === 'number') { const n = parseNum(raw); return n == null ? raw : String(n) }
+  if (p.type === 'number') { const n = parseNum(raw, p.format); return n == null ? raw : String(n) }
   if (p.type === 'date') return normDateVal(fromText(p, raw)) || parseDateLoose(raw) || raw
   return raw.toLowerCase()
 }

@@ -301,7 +301,7 @@ const ETA = /저장 중… \d+% · 약 \d+초 남음/
       },
       write: async () => { throw new Error('no write in this test') } }
     lsSet(cloudAuthKey('test'), { refresh: 'x', access: 'y', exp: Date.now() + 3600e3 })
-    lsSet(cloudLinkKey(), { p: 'test', id: 'f1', name: 'remote.html', auto: true })
+    linkWrite(cloudLinkKey(), { p: 'test', id: 'f1', name: 'remote.html', auto: true })
     window.__resume = cloudResume(false, { auto: true })
     return 1
   })()`)

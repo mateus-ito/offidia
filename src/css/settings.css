@@ -61,20 +61,47 @@ a.st-btn{display:inline-block;color:inherit}
 .st-empty{margin:24px 0 0;color:var(--faint);font-size:14px}
 /* 설정 창에서 연 메뉴 · 팝오버(아이콘 고르기)는 창 위에 */
 body.st-open .menu,body.st-open .dbpop{z-index:125}
-/* 좁은 창: 분류는 위의 가로 줄, 줄은 위아래로 */
-@media (max-width:720px){
-  .modal-back.st-back{padding:0}
-  .modal.st{flex-direction:column;width:100%;max-width:100%;height:100%;border-radius:0}
-  .st-side{width:auto;border-inline-end:0;border-bottom:1px solid var(--line);padding-block:10px 6px;padding-inline:10px 48px}
-  .st-nav{flex-direction:row;overflow-x:auto;gap:2px}
-  .st-group{display:none}
-  .st-item{width:auto;flex:none;white-space:nowrap}
-  .st-main{padding:22px 18px 32px}
-  .st-row{flex-wrap:wrap;gap:8px 16px}
-  .st-ctl{max-width:100%}
-}
 @media (prefers-color-scheme:dark){
   .st-sw::after{background:#e3e2e0}
 }
 /* 글꼴 이름 칸(fonts.js): 그 글꼴로 미리 보인다 */
 .st-in.st-font{width:200px}
+/* 분류 목록의 화살표: 좁은 화면 전체 쪽지에서만 보인다 */
+.st-item .st-chev{display:none}
+/* 새 버전 알림 점(정보 · 업데이트 분류 오른쪽). 점이 없을 때는 자리도 차지하지 않는다 */
+.st-dot{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-inline-start:auto}
+.st-dot[hidden]{display:none}
+/* 좁은 목록: 점이 뜨면 점이 오른쪽 자리를 맡고 화살표는 바로 뒤에 붙는다 */
+.st-full .st-item .st-dot:not([hidden])+.st-chev{margin-inline-start:0}
+/* ---- 좁은 화면(휴대폰 너비): 설정은 대화상자 대신 전체 화면 쪽지(분류 목록 → 분류 설정) ---- */
+.modal-back.st-full{place-items:stretch;position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);height:100vh;height:100dvh;outline:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.st-full .st-head{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.st-full .st-head-title{flex:1;min-width:0;font-size:17px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-full .st-head .st-x{position:static;flex:none;width:36px;height:36px;margin:0}
+.st-full .st-backbtn{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.st-full .st-backbtn:hover{background:var(--hover);color:var(--fg)}
+.st-full .st-backbtn .icn{width:19px;height:19px}
+.st-full>.st-find{flex:none;display:flex;margin:10px 14px 4px;padding:0 10px;min-height:38px;font-size:15px}
+.st-full>.st-find .st-search{font-size:15px}
+.st-full-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.st-full .st-nav{display:flex;flex-direction:column;gap:2px;padding:8px 8px 24px;overflow:visible}
+.st-full .st-group{display:block;padding:16px 12px 6px;font-size:12.5px;font-weight:600;color:var(--faint)}
+.st-full .st-item{width:100%;gap:12px;padding:12px;border-radius:8px;font-size:15px;color:var(--fg)}
+.st-full .st-item .si{width:20px;height:20px}
+.st-full .st-item .si .icn{width:18px;height:18px}
+.st-full .st-item .st-chev{display:block;flex:none;margin-inline-start:auto;color:var(--faint)}
+.st-full .st-item .st-chev .icn{display:block;width:17px;height:17px}
+html[dir=rtl] .st-full .st-backbtn .icn,html[dir=rtl] .st-full .st-item .st-chev{transform:scaleX(-1)}
+.st-full .st-main{display:none;flex:none;min-width:0;overflow:visible;padding:16px 18px 40px}
+.st-full .st-main .st-sub{margin:0;font-size:14px}
+.st-full .st-main .st-sec:first-of-type{margin-top:22px}
+.st-full .st-main .st-row{flex-direction:column;align-items:stretch;gap:8px;padding:12px 0}
+.st-full .st-main .st-text{flex:none}
+.st-full .st-main .st-ctl{max-width:100%;flex-wrap:wrap;justify-content:flex-start}
+.st-full .st-main .st-sel,.st-full .st-main .st-in{font-size:15px}
+.st-full.st-find-on .st-nav{display:none}
+.st-full.st-find-on .st-main{display:block}
+.st-full.st-cat>.st-find{display:none}
+.st-full.st-cat .st-nav{display:none}
+.st-full.st-cat .st-main{display:block}
+.st-full.st-cat .st-main .st-title{display:none}

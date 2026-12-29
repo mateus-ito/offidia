@@ -1,5 +1,5 @@
 /* 팝오버 */
-.dbpop{position:fixed;z-index:55;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;min-width:240px;max-width:340px;max-height:70vh;overflow:auto;padding:8px;font-size:14px}
+.dbpop{position:fixed;z-index:55;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;min-width:240px;max-width:340px;max-height:min(70vh,calc(var(--vvh,100vh) - 16px));overflow:auto;padding:8px;font-size:14px}
 .dbpop.wide{min-width:300px;max-width:470px}
 .dbpop.view-settings{width:min(316px,calc(100vw - 16px));min-width:0;max-width:none}
 .vsettings-head{display:flex;align-items:center;gap:6px;min-height:29px;padding:0 4px 5px;font-size:12px;color:var(--muted);font-weight:600}
@@ -7,6 +7,7 @@
 .vsettings-head button:hover{background:var(--hover);color:var(--fg)}
 .vsettings-head button svg{width:14px;height:14px}
 .vsettings-close{margin-inline-start:auto}
+.vpop .lay-q{display:block;width:100%}
 .vsettings-name{display:flex;align-items:center;gap:8px;padding:3px 5px 6px;color:var(--muted)}
 .vsettings-name .vname{margin:0}
 .vsettings-name>svg{width:15px;height:15px;flex:none}
@@ -19,6 +20,9 @@
 .vsetting-chevron{color:var(--faint)}
 .dbpop .vsettings-section{margin-top:8px;border-top:1px solid var(--line);padding-top:9px}
 .dbpop .sec{padding:8px 4px 4px;font-size:12px;color:var(--faint);font-weight:600}
+.dbpop .pvis-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dbpop .pvis-all{border:0;border-radius:4px;background:transparent;color:var(--accent);font-weight:500;padding:1px 4px;cursor:pointer;white-space:nowrap}
+.dbpop .pvis-all:hover{background:var(--hover)}
 .dbpop input[type=text],.dbpop input[type=date],.dbpop input[type=time],.dbpop input[type=datetime-local],.dbpop select{font:inherit;font-size:14px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:4px 8px;outline:none;min-width:0}
 .dbpop input:focus,.dbpop select:focus{border-color:var(--accent)}
 .dbpop .pname,.dbpop .vname,.dbpop .oq,.dbpop .pq,.dbpop .dq{width:100%;margin-bottom:4px}

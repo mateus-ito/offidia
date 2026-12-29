@@ -98,7 +98,7 @@ function mountPeek() {
   P.hostTop = top
   // 뒤 페이지: DB 밖을 누르면 창을 닫는다(글은 창을 닫아야 편집할 수 있다)
   P.hostPage.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('.db')) closePeek() })
-  P.hostSc.addEventListener('scroll', () => closePop(), { passive: true })
+  P.hostSc.addEventListener('scroll', () => { if (keepFloatOnScroll()) repositionOpenFloats(); else closePop() }, { passive: true })
   P.el.addEventListener('mousedown', (e) => { if (e.target === P.el && P.mode === 'center') closePeek() })
   rz.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return

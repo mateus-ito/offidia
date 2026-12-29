@@ -55,7 +55,7 @@ function aiRowValue(row, p) {
   if (p.type === 'button' || isEmptyVal(row, p)) return undefined
   const v = propVal(row, p)
   switch (p.type) {
-    case 'number': return typeof v === 'number' ? v : parseNum(v)
+    case 'number': return typeof v === 'number' ? v : parseNumPlain(v)
     case 'checkbox': return !!v
     case 'select': case 'status': return (optOf(p, v) || {}).name
     case 'multi_select': return (Array.isArray(v) ? v : []).map((id) => (optOf(p, id) || {}).name).filter(Boolean)
@@ -79,7 +79,7 @@ function aiFilterInfo(dbp, list) {
     const p = propById(dbp, n.prop)
     let value = n.value
     if (p && OPTION_TYPES.has(p.type) && value) value = str(value).startsWith('g:') ? str(value).slice(2) : (optOf(p, value) || {}).name || value
-    return { property: p ? p.name : n.prop, operator: n.op, ...(value !== '' && value != null ? { value } : null) }
+    return { property: p ? p.name : n.prop, operator: n.op, ...datePartOf(n), ...(value !== '' && value != null ? { value } : null) }
   })
 }
 // 보기의 세부 설정(앱이 저장하는 모양 그대로): 열 너비 · 열 순서 · 계산 · 그룹 방식 · 하위 그룹 · 페이지 열기 방식 · 카드 · 차트 · 폼 · 타임라인 · 불러오기 제한 …
@@ -117,6 +117,7 @@ function aiAutoInfo(dbp) {
 function aiViewInfo(dbp, v) {
   const name = (id) => (propById(dbp, id) || {}).name || id
   const o = { id: v.id, name: v.name, type: v.type }
+  if (v.type === 'plugin') Object.assign(o, { plugin: v.plugin, kind: v.kind, ...(v.bind ? { bind: v.bind } : null) }) // 커스텀 보기
   if (v.filters.length) { o.filters = aiFilterInfo(dbp, v.filters); if (v.filterOp === 'or') o.filter_operator = 'or' }
   if (v.sorts.length) o.sorts = v.sorts.map((s) => ({ property: name(s.prop), direction: s.desc ? 'desc' : 'asc' }))
   if (v.group) o.group_by = name(v.group)
@@ -165,7 +166,7 @@ function aiValue(p, v, ctx, dry) {
   switch (p.type) {
     case 'title': if (typeof v !== 'string' && typeof v !== 'number') throw bad('a string'); return String(v).replace(/\s*\n\s*/g, ' ').slice(0, 2000)
     case 'text': case 'url': case 'email': case 'phone': if (typeof v !== 'string' && typeof v !== 'number') throw bad('a string'); return String(v).slice(0, 20000)
-    case 'number': { const n = typeof v === 'number' ? v : typeof v === 'string' ? parseNum(v) : null; if (n == null || !Number.isFinite(n)) throw bad('a number'); return n }
+    case 'number': { const n = typeof v === 'number' ? v : typeof v === 'string' ? parseNumPlain(v) : null; if (n == null || !Number.isFinite(n)) throw bad('a number'); return n }
     case 'checkbox':
       if (typeof v === 'boolean') return v
       if (typeof v === 'string' || typeof v === 'number') return /^(yes|true|y|✓|✔|o|예|1|checked|on)$/i.test(String(v).trim())
@@ -342,7 +343,7 @@ const AI_PROP_PARAMS = {
   button_action: { type: 'object', description: 'For button. Simple: {"kind": "set", "sets": [{"property": "Status", "value": "Done"}]} (changes the clicked row), {"kind": "open"} (opens the row) or {"kind": "url", "url": "https://…/{{Property}}"}. '
     + 'Several steps, run in order: {"steps": [step…]}. Steps: {"type": "edit", "target"?, "sets"} changes pages; {"type": "add", "database_id", "sets"} adds a page to a database; '
     + '{"type": "open", "target", "page_id"?, "url"?, "open_as"?: "side"|"center"|"full"}; {"type": "confirm", "message", "ok_text"?, "cancel_text"?} asks the user first (cancel stops the rest); {"type": "icon", "target"?, "icon"} sets the page icon (emoji, "" clears). '
-    + 'target: "this" (the clicked row, default), "created" + "step": N (the page added by step N, 1-based), "related" + "relation": a relation property of this database, "database" + "database_id" + "where"?: [{"property", "op", "value"}] + "match"?: "all"|"any" (pages of a database; ops as in filters); open also takes "page" + "page_id" and "url" + "url". '
+    + 'target: "this" (the clicked row, default), "created" + "step": N (the page added by step N, 1-based), "related" + "relation": a relation property of this database, "database" + "database_id" + "where"?: [{"property", "op", "value", "part"?}] + "match"?: "all"|"any" (pages of a database; ops as in filters); open also takes "page" + "page_id" and "url" + "url". '
     + 'sets items: {"property", "value"?, "mode"?: "add"|"remove"|"toggle" (multi-select, person, relation), "source"?: "today"|"now"|"clear"|"this_page" (relation to the clicked row)|"created" + "step"|"copy" + "from_property" (a property of the clicked row)|"formula" + "formula" (computed on the clicked row)}. '
     + 'value: option names (array for multi-select), people names, related page titles or ids, checkbox true|false|toggle, date YYYY-MM-DD|today|now|clear, number N|+N|-N, text with {{Property}}.' },
 }
@@ -412,7 +413,7 @@ function aiButtonInfo(dbp, p) {
   const target = (s) => {
     if (s.target === 'made') return { target: 'created', step: btnStepNo(steps, s.from) }
     if (s.target === 'rel') return { target: 'related', relation: (propById(dbp, s.rel) || {}).name || s.rel }
-    if (s.target === 'db') { const d = dbPageOf(s.db); return { target: 'database', database_id: s.db, ...(d ? { database: titleOf(d) } : null), ...(s.where && s.where.length ? { where: s.where.map((f) => ({ property: (d && propById(d, f.prop) || {}).name || f.prop, op: f.op, value: aiWhereValue(d, f) })), match: s.whereOp === 'or' ? 'any' : 'all' } : null) } }
+    if (s.target === 'db') { const d = dbPageOf(s.db); return { target: 'database', database_id: s.db, ...(d ? { database: titleOf(d) } : null), ...(s.where && s.where.length ? { where: s.where.map((f) => ({ property: (d && propById(d, f.prop) || {}).name || f.prop, op: f.op, ...datePartOf(f), value: aiWhereValue(d, f) })), match: s.whereOp === 'or' ? 'any' : 'all' } : null) } }
     if (s.target === 'page') return { target: 'page', page_id: s.page }
     if (s.target === 'url') return { target: 'url', url: s.url }
     return { target: 'this' }
@@ -500,15 +501,21 @@ function aiButtonAction(a, props, dbId = '') {
   })
   return btnNormAction({ steps: out })
 }
+/** 날짜 조건의 part(기간의 시작일 · 종료일). 안 주면 기간 전체 */
+function aiDatePart(p, op, f) {
+  if (f.part == null || f.part === '') return null
+  if (!datePartOf(f)) throw aiErr(`Filter on "${p.name}": part must be start or end.`)
+  return hasDatePart(p, op) ? datePartOf(f) : null
+}
 function aiButtonWhere(f, tprops, at) {
   if (!isObj(f)) throw aiErr(`${at} must be {"property", "op", "value"}.`)
   const p = aiFindProp(tprops, f.property)
   if (!p) throw aiErr(`${at}: no property ${JSON.stringify(str(f.property))} (${tprops.map((q) => q.name).join(', ')}).`)
-  const ops = FILTER_OPS[opKind(p.type)], op = str(f.op)
+  const ops = FILTER_OPS[opKind(p)], op = str(f.op)
   if (!ops.some(([k]) => k === op)) throw aiErr(`${at}.op for "${p.name}" must be one of ${ops.map(([k]) => k).join(', ')}.`)
   let value = f.value == null ? '' : String(f.value)
   if (value && (OPTION_TYPES.has(p.type) || PERSON_TYPES.has(p.type))) { const o = propOpts(p).find((q) => q.name === value || q.id === value); if (!o) throw aiErr(`${at}: "${value}" is not an option of "${p.name}" (${aiOptNames(p)}).`); value = o.id }
-  return { prop: p.id, op, value }
+  return { prop: p.id, op, value, ...aiDatePart(p, op, f) }
 }
 /** 값 하나. tprops = 바꿀 페이지의 DB 속성, props = 누른 행의 DB 속성 */
 function aiButtonSet(x, tprops, props, steps, at, where, dbId) {
@@ -564,6 +571,10 @@ function aiViewSpec(dbp, s, base) {
   const out = {}
   const prop = (k, what) => { const p = aiFindProp(dbp.db.props, k); if (!p) throw aiErr(`${what}: no property ${JSON.stringify(str(k))} (${dbp.db.props.map((x) => x.name).join(', ')}).`); return p }
   if (s.type != null) { if (!AI_VIEW_TYPES.includes(s.type)) throw aiErr(`View type must be one of ${AI_VIEW_TYPES.join(', ')}.`); out.type = s.type }
+  if ((out.type || (base && base.type)) === 'plugin' && (out.type || s.plugin || s.kind || s.bind !== undefined)) { // 커스텀 보기(plugins-ai.js)
+    const plugin = str(s.plugin || (base && base.plugin)), kind = str(s.kind || (base && base.kind)), r = plgAiNode(plugin, kind, s.bind, 'view', true)
+    out.plg = { plugin, kind, name: r.def.name, bind: s.bind === undefined && base && base.kind === kind ? base.bind || null : r.bind }
+  }
   if (s.name != null) { const n = str(s.name).trim().slice(0, 100); if (n) out.name = n }
   if (s.filters != null) out.filters = aiFilters(dbp, s.filters, 1)
   if (s.filter_operator != null) { if (!['and', 'or'].includes(s.filter_operator)) throw aiErr('filter_operator must be and or or.'); out.filterOp = s.filter_operator }
@@ -610,7 +621,7 @@ function aiFilters(dbp, list, depth) {
     if (!NO_VALUE_OPS.has(op)) {
       const raw = f.value
       if (raw == null || raw === '') throw aiErr(`Filter on "${p.name}" with ${op} needs a value.`)
-      if (kind === 'number') { const n = typeof raw === 'number' ? raw : parseNum(raw); if (n == null) throw aiErr(`Filter on "${p.name}" needs a number.`); value = n }
+      if (kind === 'number') { const n = typeof raw === 'number' ? raw : parseNumPlain(raw); if (n == null) throw aiErr(`Filter on "${p.name}" needs a number.`); value = n }
       else if (kind === 'option' || kind === 'multi') {
         const n = String(raw).trim()
         if (PERSON_TYPES.has(p.type) && n.toLowerCase() === 'me') value = ME // 이 브라우저의 나(people-me.js)
@@ -620,12 +631,14 @@ function aiFilters(dbp, list, depth) {
       } else if (kind === 'date') { const d = String(raw).trim(); value = d === 'today' ? 'today' : parseDateLoose(d); if (!value) throw aiErr(`Filter on "${p.name}" needs a date (YYYY-MM-DD or "today").`) }
       else value = String(raw)
     }
-    return { prop: p.id, op, value }
+    return { prop: p.id, op, value, ...aiDatePart(p, op, f) }
   })
 }
 /** commit 안에서: 보기 필드를 넣고 보기에 필요한 속성을 맞춘다 */
 function aiApplyView(dbp, v, s) {
   if (s.type && s.type !== v.type) { if (!s.name && v.name === VIEW_TYPES[v.type].label) v.name = VIEW_TYPES[s.type].label; v.type = s.type }
+  if (s.plg) { v.plugin = s.plg.plugin; v.kind = s.plg.kind; if (s.plg.bind) v.bind = s.plg.bind; else delete v.bind; if (!s.name && v.name === VIEW_TYPES.plugin.label) v.name = s.plg.name }
+  else if (v.type !== 'plugin') { delete v.plugin; delete v.kind; delete v.bind }
   if (s.name) v.name = s.name
   if (s.filters) v.filters = s.filters
   if (s.filterOp) { if (s.filterOp === 'or') v.filterOp = 'or'; else delete v.filterOp }
@@ -670,14 +683,15 @@ const AI_ROW_ITEM = { type: 'object', properties: {
   values: { type: 'object', description: 'Property name → value. select/status: option name; multi_select: list of names; person: list of people names (the document\'s members); date: "YYYY-MM-DD", "YYYY-MM-DDTHH:mm" or "start/end", or an inexact date when no exact day is known: "YYYY-Www" (ISO week, e.g. 2027-W33), "YYYY-MM" (month), "YYYY-Qn" (quarter), "YYYY" (year); checkbox: true/false; number: number; relation: list of row ids or titles; files: list of links. null clears a value.' } } }
 const AI_VIEW_ITEM = { type: 'object', properties: {
   name: { type: 'string' }, type: { type: 'string', enum: AI_VIEW_TYPES },
-  filters: { type: 'array', description: 'Each {"property", "operator", "value"} or {"group": "and"|"or", "filters": [...]}. Operators — text: contains, not_contains, is, is_not, starts, empty, not_empty; number: eq, ne, gt, lt, ge, le, empty, not_empty; select/status: is, is_not, empty, not_empty (value = option name; status also todo/doing/done); multi_select: has, has_not, empty, not_empty; person / created_by / last_edited_by: has, has_not, empty, not_empty (value = person name, or "me" = whoever views the document in this browser); date: is, before, after, on_before, on_after, empty, not_empty (value YYYY-MM-DD or "today"); checkbox: checked, unchecked.', items: { type: 'object' } },
+  plugin: { type: 'string', description: 'For type "plugin" (a custom view, see custom_block_guide): the plugin id.' }, kind: { type: 'string', description: 'For type "plugin": the view kind.' }, bind: { type: 'object', description: 'For type "plugin": data connections, as for plugin blocks.' },
+  filters: { type: 'array', description: 'Each {"property", "operator", "value"} or {"group": "and"|"or", "filters": [...]}. Operators — text: contains, not_contains, is, is_not, starts, empty, not_empty; number: eq, ne, gt, lt, ge, le, empty, not_empty; select/status: is, is_not, empty, not_empty (value = option name; status also todo/doing/done); multi_select: has, has_not, empty, not_empty; person / created_by / last_edited_by: has, has_not, empty, not_empty (value = person name, or "me" = whoever views the document in this browser); date: is, before, after, on_before, on_after, empty, not_empty (value YYYY-MM-DD or "today"; optional "part": "start"|"end" compares that end of a date range — without it, is = the day falls within the range, before/on_before use the start, after/on_after use the end); checkbox: checked, unchecked.', items: { type: 'object' } },
   filter_operator: { type: 'string', enum: ['and', 'or'] },
   sorts: { type: 'array', items: { type: 'object', properties: { property: { type: 'string' }, direction: { type: 'string', enum: ['asc', 'desc'] } } } },
   group_by: { type: 'string', description: 'Property to group by (a board needs select or status); an empty string removes grouping.' },
   date_property: { type: 'string', description: 'Date property for calendar and timeline views.' },
   hidden_properties: { type: 'array', items: { type: 'string' } },
   settings: { type: 'object', description: 'Other view settings, in the shape read_page shows (properties by name; null removes one): '
-    + 'widths {Property: px}; order [Property…] (column order); calc {Property: count_all|count_values|unique|empty|not_empty|percent_empty|percent_not_empty|sum|average|median|min|max|range|earliest|latest|date_range|checked|unchecked|percent_checked|percent_unchecked} (footer); '
+    + 'widths {Property: px}; order [Property…] (column order; in a list view also the position of the title); calc {Property: count_all|count_values|unique|empty|not_empty|percent_empty|percent_not_empty|sum|average|median|min|max|range|earliest|latest|date_range|checked|unchecked|percent_checked|percent_unchecked} (footer); '
     + 'groupCfg {by: relative|day|week|month|year|group|alpha, weekStart: 0|1 (by week: week starts Sunday|Monday; omit to keep the current one or use the user\'s setting), step, sort: asc|desc, hideEmpty, collapsed, hidden}; subGroup Property; subGroupCfg; open center|full (how rows open); card small|large and cover none|FilesProperty (gallery); feed {body: false}; '
     + 'chart {kind: bar|hbar|line|donut, x: Property, xUnit: day|week|month|year, weekStart: 0|1 (like groupCfg), y: count|NumberProperty, agg: sum|avg|min|max, group: Property, sort: default|value_desc|value_asc|name_asc|name_desc, omitEmpty, legend, values, grid, height: small|medium|large}; '
     + 'form {title, desc, fields: [{property, label?, desc?, required?}]}; timeline {unit: day|week|month|quarter|year, end: DateProperty, table: bool, cols: [Property…], deps: false}; sub parents|flat (sub-items display); '
@@ -987,7 +1001,7 @@ function aiAutoSpec(dbp, s, base) {
       if (p.type === 'select' || p.type === 'status') return { prop: p.id, value: opt(p, v) }
       if (p.type === 'multi_select') return { prop: p.id, value: (Array.isArray(v) ? v : [v]).map((n) => opt(p, n)) }
       if (p.type === 'checkbox') return { prop: p.id, value: v === true || v === 'true' }
-      if (p.type === 'number') { const n = typeof v === 'number' ? v : parseNum(v); if (n == null) throw aiErr(`actions[${i}]: "${p.name}" needs a number.`); return { prop: p.id, value: n } }
+      if (p.type === 'number') { const n = typeof v === 'number' ? v : parseNumPlain(v); if (n == null) throw aiErr(`actions[${i}]: "${p.name}" needs a number.`); return { prop: p.id, value: n } }
       if (p.type === 'date') { const d = parseDateLoose(str(v)); if (!d) throw aiErr(`actions[${i}]: "${p.name}" needs a date (or now: true).`); return { prop: p.id, value: d } }
       if (!str(v)) throw aiErr(`actions[${i}]: give a value (or clear: true).`)
       return { prop: p.id, value: str(v) }

@@ -1,4 +1,15 @@
-@media (max-width:760px){.page{padding:40px 22px 40vh}.sidebar{position:absolute;z-index:40;height:100%;max-width:calc(100vw - 48px);box-shadow:var(--shadow)}body:not(.side-hidden) .main::after{content:'';position:absolute;inset:0;z-index:39;background:rgba(15,15,15,.35)}}
+@media (max-width:760px){.page{padding:40px 22px 40vh}.sidebar{position:absolute;z-index:40;height:100%;max-width:calc(100vw - 48px);box-shadow:var(--shadow)}body:not(.side-hidden) #app > main.main::after{content:'';position:absolute;inset:0;z-index:39;background:rgba(15,15,15,.35)}}
+/* 좁은 화면: 검색 · 라이브러리 · 할 일 · 가져오기 창은 전체 화면을 채운다(설정의 전체 화면 쪽지와 같은 여백 규칙) */
+@media (max-width:760px){
+  .modal.search,.modal.xp.lib,.modal.xp.tasks,.modal.xp.imp{position:fixed;inset:0;width:auto;height:100vh;height:100dvh;max-width:none;max-height:none;border-radius:0;background:var(--bg);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+    padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:calc(12px + env(safe-area-inset-bottom));padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right))}
+  .modal.search,.modal.xp.imp{display:flex;flex-direction:column}
+  .modal.search>.xp-head,.modal.search>.sf,.modal.xp.lib>.xp-head,.modal.xp.tasks>.xp-head,.modal.xp.imp>.xp-head,.modal.xp.imp>.acts{flex:none}
+  .modal.search>.results{flex:1;min-height:0;max-height:none;overflow:auto;margin-bottom:0}
+  .modal.xp.imp>.x-form{flex:1;min-height:0;overflow:auto;margin-bottom:0}
+  .modal.xp.lib .xp-x,.modal.xp.tasks .xp-x,.modal.search .xp-x,.modal.xp.imp .xp-x{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:8px}
+  .modal.xp.lib .xp-x .icn,.modal.xp.tasks .xp-x .icn,.modal.search .xp-x .icn,.modal.xp.imp .xp-x .icn{width:18px;height:18px}
+}
 @media print{.sidebar,.topbar,.botbar,.rside,.banner,.gutter{display:none!important}.scroller{overflow:visible}.page{padding:0}}
 @media print{#app{display:block;height:auto;overflow:visible}.page{max-width:none}.page-tools,.menu,.toast,.modal-back,.drop-cover{display:none!important}}
 /* 인쇄 다듬기: 배경색(콜아웃·코드·색 블록·알약)을 그대로 찍고, 떠 있는 창·빈 자리 안내·편집 도구는 뺀다 */

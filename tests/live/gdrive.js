@@ -161,10 +161,21 @@ async function main() {
       if (!localStorage.getItem('offidia:cloud-apps')) localStorage.setItem('offidia:cloud-apps', apps)
       if (!localStorage.getItem('offidia:cloud-auth:gdrive')) localStorage.setItem('offidia:cloud-auth:gdrive', auth)
     }, [JSON.stringify({ gdrive: { clientId: c.clientId, clientSecret: c.clientSecret } }), JSON.stringify({ refresh: c.refresh, access: '', exp: 0, account: '' })])
-    const openPage = async () => {
+    // kept: 앞 페이지를 닫기 전에 뜬 localStorage(keepStorage). 리눅스 headless Chromium은 file:// 페이지를 다시 열면 가끔(5~17%)
+    // localStorage가 통째로 비어 보인다(앱 없는 빈 페이지로도 재현되고, 다시 열어도 돌아오지 않을 때가 있다. http://에서는 없었다).
+    // 시험이 남긴 표시(KEEP)까지 사라졌을 때만 앱이 켜지기 전에 되돌린다. 앱이 연결 기억만 잃으면 표시는 남아 있으므로 그대로 실패한다
+    const KEEP = 'offidia-live:keep'
+    const keepStorage = (page) => page.evaluate((k) => { localStorage.setItem(k, '1'); return { ...localStorage } }, KEEP)
+    const openPage = async (kept = null) => {
       const page = await ctx.newPage(); page.setDefaultTimeout(60000)
+      if (kept) await page.addInitScript(([k, all]) => {
+        if (localStorage.getItem(k)) return
+        for (const n in all) localStorage.setItem(n, all[n])
+        window.__storageLost = true
+      }, [KEEP, kept])
       const errs = H.watchErrors(page, { ignore: IGNORE })
       await page.goto(url); await page.waitForFunction(() => !!window.offidia)
+      if (await page.evaluate(() => !!window.__storageLost)) console.log(`# ${O}: 브라우저가 localStorage를 비운 채 열어 닫기 전 내용으로 되돌렸다`)
       await page.evaluate((s) => window.__ev(s), LIVE_SRC)
       return { page, errs, live: (op, ...a) => page.evaluate(([op, a]) => window.__live.run(op, ...a), [op, a]) }
     }
@@ -252,10 +263,11 @@ async function main() {
     ok(await remoteHas(link.id, 'MARK-LIVE-1'), P + '앱: 편집이 Google Drive에 저장된다')
     ok(await until(() => page.evaluate(() => { const s = window.offidia.status(); return !s.dirty && !s.error }), 60000, 1000), P + '앱: 저장을 마치고 오류가 없다', await page.evaluate(() => window.offidia.status()))
     ok(!T.errs.length, P + '앱: 연결 · 저장 중 콘솔 오류 없음', T.errs.slice(0, 6))
+    const kept = await keepStorage(page)
     await page.close()
 
     // 다시 열기: 먼저 묻고, 허락하면 Drive에서 내려받아 이어 붙는다
-    const T2 = await openPage(), p2 = T2.page
+    const T2 = await openPage(kept), p2 = T2.page
     await p2.waitForSelector('.banner[data-kind="cloud-ask"]').catch(async (e) => {
       // 묻는 띠가 뜨지 않았다(CI에서 한 번 — 12-22, 로컬에서는 재현되지 않음): 그때 화면에 무엇이 있었는지 남긴다
       const seen = await p2.evaluate(() => ({

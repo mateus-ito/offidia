@@ -270,8 +270,11 @@ function openSearch(init = '') {
     if (it.p.id !== S.pageId || !it.block) go(it.p.id)
     if (it.block) revealBlock(it.block)
   }
+  const head = h('div', { class: 'xp-head' },
+    h('h2', null, iconSlot('search'), tt('검색')),
+    h('button', { type: 'button', class: 'xp-x', title: tt('닫기 (Esc)'), 'aria-label': tt('닫기'), onclick: () => close() }, svgIcon('x')))
   const back = h('div', { class: 'modal-back', style: 'place-items:start center;padding-top:12vh', onmousedown: (e) => { if (e.target === back) close() } },
-    h('div', { class: 'modal search' }, input, bar, results))
+    h('div', { class: 'modal search', role: 'dialog', 'aria-modal': 'true', 'aria-label': tt('검색') }, head, input, bar, results))
   input.addEventListener('input', () => { render(); const on = searchTagTokens(input.value).tags.length > 0, b = bar.querySelector('.sf-tag'); if (b) b.classList.toggle('on', on) })
   back.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return

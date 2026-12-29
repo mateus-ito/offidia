@@ -1,5 +1,5 @@
 /* ---- 글 안 링크: 마우스를 올리면 뜨는 작은 창 · 편집 창 · 페이지 찾기 목록 (link-hover.js) ---- */
-.lnk-pop{position:fixed;z-index:52;display:flex;align-items:center;gap:1px;max-width:min(420px,calc(100vw - 16px));box-sizing:border-box;padding:3px;border-radius:10px;
+.lnk-pop{position:fixed;z-index:52;display:flex;align-items:center;gap:1px;max-width:min(420px,calc(100vw - 16px),calc(var(--vvw,100vw) - 16px));max-height:calc(var(--vvh,100vh) - 16px);overflow:auto;box-sizing:border-box;padding:3px;border-radius:10px;
   background:var(--glass,var(--bg));-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx);box-shadow:var(--glass-shadow,var(--shadow));
   font-size:13px;color:var(--muted);-webkit-user-select:none;user-select:none}
 .lnk-pop button{display:flex;align-items:center;gap:6px;min-width:0;height:26px;padding:0 7px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}

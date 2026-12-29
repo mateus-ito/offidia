@@ -1,5 +1,5 @@
 # 회귀 테스트: 배포본에서 다시 생기면 안 되는 것만 골라 돈다 — 파일 연결 안내 · 문서가 아닌 파일 고르기(GitHub 이슈 #2) ·
-# 끌어다 놓기 가져오기 · 클라우드 / WebDAV 연결 안내 · 다국어(영어 · 중국어 · 일본어 화면과 시작 문서),
+# 끌어다 놓기 가져오기 · 클라우드 / WebDAV 연결 안내 · 다국어(빠진 번역 검사, 여러 언어의 화면과 시작 문서, Android 앱의 메뉴),
 # 그리고 실제 Google Drive 저장(gdrive-live).
 # 전체 테스트(node tools/test.mjs)에는 원래 실패하는 것이 있어 여기서는 돌리지 않는다.
 #
@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Check translations
+        run: node tools/i18n.mjs --check
       - name: Install playwright-core and chromium-headless-shell outside the repository
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright-core@1.66.0
@@ -41,7 +43,7 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           OFFIDIA_HTML: ${{ runner.temp }}/build/offidia.html
-        run: node tools/test.mjs --no-check --jobs 2 connect-pick-import sync-connect import-drop-real cloud-sync dav-sync ai-mcp ai-chat ai-agent ai-agent-db ai-agent-more ai-anthropic ai-images i18n demo-i18n
+        run: node tools/test.mjs --no-check --jobs 2 connect-pick-import sync-connect import-drop-real cloud-sync dav-sync ai-mcp ai-chat ai-agent ai-agent-db ai-agent-more ai-anthropic ai-images i18n demo-i18n mobile-i18n
       - name: Upload test logs
         if: failure()
         uses: actions/upload-artifact@v4

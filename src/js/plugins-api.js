@@ -62,7 +62,7 @@ async function plgOp(src, op, args) {
       const type = str(b.type) || 'p'
       if (!KNOWN_TYPES.has(type) || PLG_LOCKED_TYPES.has(type)) throw new Error('unsupported block type ' + JSON.stringify(type))
       if (type === 'plugin' && str(b.plugin) !== rec.id) throw new Error('a plugin can only add its own plugin blocks')
-      return plgCheckUrls(rec, normalizeBlock({ ...b, type }, uid('b')))
+      return plgCheckUrls(rec, normalizeBlock({ ...b, type, bind: undefined }, uid('b'))) // 데이터 연결은 사용자만 정한다
     })
   }
   /** 넣을 자리: o.after(그 블록과 하위 블록 뒤) · o.before(그 블록 앞) · 없으면 끝 */
@@ -142,7 +142,7 @@ async function plgOp(src, op, args) {
       const i = p.blocks.findIndex((b) => b.id === id)
       if (i < 0) throw new Error('no block ' + JSON.stringify(id) + ' on that page')
       if (!own(p.blocks[i])) throw new Error('this block cannot be changed by a plugin')
-      const next = { ...p.blocks[i], ...patch, id }
+      const next = { ...p.blocks[i], ...patch, id, bind: p.blocks[i].bind } // 데이터 연결은 사용자만 정한다
       const type = str(next.type) || 'p'
       if (!KNOWN_TYPES.has(type) || !own({ ...next, type })) throw new Error('unsupported block type ' + JSON.stringify(type))
       const nb = plgCheckUrls(rec, normalizeBlock({ ...next, type }, id))
@@ -195,17 +195,17 @@ async function plgOp(src, op, args) {
     }
     // -- 블록 틀: 자기 블록의 데이터와 마지막 모습 --
     case 'block.update': {
-      if (src.type !== 'block' || !src.blockId) throw new Error('block.update works only inside a plugin block')
+      if (src.type !== 'block' || !(src.blockId || src.mod)) throw new Error('block.update works only inside a plugin block')
       editing()
-      const p = pageById(src.pageId), b = p && p.blocks.find((x) => x.id === src.blockId)
-      if (!b || b.type !== 'plugin') throw new Error('the block is gone')
+      const p = pageById(src.pageId), b = plgNodeAt(plgRefOf(src))
+      if (!p || !b) throw new Error('the block is gone')
       open(p)
       const data = plgJsonValue(args[0], 'data'), snap = args[1] === undefined ? undefined : plgSnap(args[1])
       commit(() => {
         b.data = data
         if (snap) b.snap = snap; else if (snap === null) delete b.snap
       }, { render: false, page: p })
-      src.sig = plgViewSig(b, p) // 보낸 쪽에 같은 데이터를 다시 보내지 않는다
+      src.sig = JSON.stringify(plgBlockMsg(src)) // 보낸 쪽에 같은 데이터를 다시 보내지 않는다
       return true
     }
     // -- 화면 --
@@ -239,7 +239,7 @@ async function plgOp(src, op, args) {
       return plgAiComplete(src, isObj(args[0]) ? args[0] : {})
     }
   }
-  throw new Error('unknown operation ' + JSON.stringify(op))
+  return plgDataOp(src, op, args) // 연결한 데이터 · 바깥 링크(plugins-data.js)
 }
 // ---- 문서의 플러그인 값(pluginData: { 플러그인 id → { storage?, settings? } }) · 이 브라우저의 비밀 ----
 const plgDataOf = (id) => (isObj(S.doc.pluginData) && isObj(S.doc.pluginData[id]) ? S.doc.pluginData[id] : null)

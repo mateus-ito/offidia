@@ -1,9 +1,10 @@
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { assemble, appVersion, revisionCount } from '../tools/assemble.mjs'
 
 const src = fileURLToPath(new URL('../src/', import.meta.url))
-const output = new URL('./www/', import.meta.url)
+// node build.mjs [folder]: another folder than www/ (tests/mobile-reminders.test.js)
+const output = process.argv[2] ? pathToFileURL(process.argv[2].replace(/[\\/]*$/, '/')) : new URL('./www/', import.meta.url)
 const revision = revisionCount(src)
 const version = appVersion(src, revision)
 const { html } = assemble(src, undefined, { version })
@@ -30,6 +31,12 @@ void window.offidiaMobile.start({
   setPlugins(blocks) { if (pluginKey(blocks || []) !== pluginKey(PLG.list)) { PLG.list = plgListOf(blocks || []); plgSync(); renderAll() } },
   current: () => ({ body: docText(S.doc), docId: S.doc.docId, page: S.pageId, rev: S.rev, dirty: dirty() }),
   download: downloadHtml,
+  // Date reminders (src/js/mention-date.js) for the notifications. reminders(doc): the list of any library document
+  docId: () => S.doc.docId,
+  lang: UI_LANG,
+  reminders: (doc = S.doc) => remindList(doc),
+  gotoReminder(r) { if (ST.cur) ST.cur.close(); gotoReminder(r) },
+  repaintSettings() { if (ST.cur) ST.cur.paint() },
   connectCloud: async () => { if (await cloudConnectFlow(cloudLink())) setMode('edit') },
   refreshStatus: renderStatus,
   saved(docId, rev) {

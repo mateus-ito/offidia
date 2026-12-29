@@ -6,6 +6,8 @@
 // - 어디서 자를지는 tools/split-map.mjs 의 앵커(구역 주석의 앞 글자)로 정한다. 줄 번호는 쓰지 않는다.
 // - 앵커를 못 찾으면 경고하고, 그 자리의 코드는 바로 앞 파일에 붙는다(어디에도 안 들어가는 코드는 없다).
 // - 내용은 한 글자도 고치지 않는다. 쓰고 나서 다시 이어 붙여 입력과 바이트가 같은지 확인한다(다르면 실패).
+// - 압축된 번역 사전 묶음은 i18n-<언어>.js · demo-<언어>.js 로 되돌린다. --out 폴더에 있던 사전과 값이 같으면 그 파일을 그대로 두고,
+//   다르면 머리 주석만 남기고 새로 쓴다(node tools/i18n.mjs --sync 로 묶음 주석을 다시 단다). 왕복 확인도 사전을 푼 채로 한다.
 // - src/css, src/js 의 기존 조각과 order.txt, src/index.html, src/doc.json 을 덮어쓴다.
 //   src 쪽에서 고친 것이 아직 offidia.html 에 빌드되지 않았다면 사라지니, 먼저 node tools/build.mjs --check 로 확인한다.
 // - 입력 파일에 사용자 문서가 들어 있으면 그것이 src/doc.json(시작 문서)이 된다. 배포본으로만 돌린다.
@@ -15,6 +17,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MARK, DOC_OPEN, DOC_CLOSE, VERSION_RE, assemble } from './assemble.mjs'
 import * as map from './split-map.mjs'
+import { RUNTIME, isDict, unpackDicts } from './i18n-pack.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -120,7 +123,17 @@ function cut(kind, text, entries) {
 }
 
 const cssParts = cut('css', html.slice(cssS, cssE), map.css)
-const jsParts = cut('js', html.slice(jsS, jsE), map.js)
+// 번역 사전 묶음은 떼어 놓고 자른 뒤, 풀어 둔 사전 파일들을 그 자리(RUNTIME 바로 뒤)에 넣는다
+const jsText = html.slice(jsS, jsE)
+const dicts = unpackDicts(jsText, (name) => { const p = path.join(opt.out, 'js', name); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null })
+const jsParts = cut('js', dicts ? dicts.text : jsText, dicts ? map.js.filter(([name]) => !isDict(name)) : map.js)
+if (dicts) {
+  const i = jsParts.findIndex((p) => p.name === RUNTIME)
+  if (i < 0) fail(`번역 사전 묶음은 있는데 푸는 조각(${RUNTIME})을 찾지 못했습니다.`)
+  jsParts.splice(i + 1, 0, ...dicts.parts.map((p) => ({ ...p, lines: p.text.split('\n').length - 1 })))
+  const fresh = dicts.parts.filter((p) => !p.kept).map((p) => p.name)
+  if (fresh.length) notes.push(`새로 쓴 번역 사전: ${fresh.join(', ')}`)
+}
 
 // ---- 쓰기 ----
 function writeDir(dir, ext, parts) {
@@ -137,8 +150,10 @@ writeDir(path.join(opt.out, 'css'), '.css', cssParts)
 writeDir(path.join(opt.out, 'js'), '.js', jsParts)
 
 // ---- 확인: 다시 이어 붙이면 입력과 같아야 한다 ----
-const back = assemble(opt.out, undefined, { version: stampedVersion }).html
-if (back !== input) fail('다시 이어 붙인 결과가 입력과 다릅니다(분할기 오류). src를 쓰지 마세요.')
+// 사전은 압축을 푼 채로 견준다(압축한 바이트는 Node 판에 따라 다를 수 있다)
+const back = assemble(opt.out, undefined, { version: stampedVersion, pack: false }).html
+const want = !dicts ? input : (() => { const u = unpackDicts(input, (name) => dicts.parts.find((p) => p.name === name).text); return u.text.slice(0, u.at) + dicts.parts.map((p) => p.text).join('') + u.text.slice(u.at) })()
+if (back !== want) fail('다시 이어 붙인 결과가 입력과 다릅니다(분할기 오류). src를 쓰지 마세요.')
 
 const count = (s) => s.split('\n').length - 1
 console.log(`분할: ${path.relative(process.cwd(), opt.input) || opt.input} → ${path.relative(process.cwd(), opt.out) || opt.out}`)

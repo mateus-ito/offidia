@@ -6,7 +6,7 @@
 // - 'id::원문': 같은 원문을 그 id(블록 · 속성 · 보기 …) 안에서만 다르게 옮긴다.
 // - assets: 글자가 든 그림 · 파일(svg · csv)의 영어판 data URL. 에셋 원본을 고치면 여기도 다시 만든다.
 DEMO_I18N.en = {
-  src: '153336:10am1wpihkx',
+  src: '153334:1p5e5d15ich',
   t: {
     // 문서
     'offidia 데모': 'offidia demo',
@@ -412,7 +412,7 @@ DEMO_I18N.en = {
     '<b>템플릿의 오늘 · 지금</b>: 행 템플릿을 열고 날짜 속성을 누르면 맨 위에 <b>지금 · 오늘</b>이 있습니다. 템플릿 본문에서는 <code>@오늘</code> 을 쳐서 넣습니다. 이 템플릿으로 행을 만들 때 그날 날짜로 바뀝니다. 예: <a href="#p/p-dm-tpl" data-page="p-dm-tpl">버그 리포트</a> 템플릿의 기간 · 보고일.': '<b>Today · Now in templates</b>: open a row template and click a date property: <b>Now · Today</b> are at the top. In the template body, type <code>@today</code>. They become that day’s date when a row is created from the template. Example: Dates and Reported in the <a href="#p/p-dm-tpl" data-page="p-dm-tpl">Bug report</a> template.',
     '<b>복제 주기</b>: <b>새로 만들기 ▾</b> › 템플릿의 <b>⋯</b> › <b>복제 주기</b>, 또는 템플릿 페이지 위의 띠에서 매일 · 매주 · 매월처럼 정하면 그때마다 그 템플릿으로 새 행을 만듭니다. 문서를 편집하는 동안 만들고, 닫혀 있던 동안 지난 회차는 다음에 편집할 때 만듭니다. 예: <a href="#p/p-dm-tpl2" data-page="p-dm-tpl2">주간 점검</a> 템플릿(매주 월요일).': '<b>Repeat</b>: <b>New ▾</b> › a template’s <b>⋯</b> › <b>Repeat</b>, or the bar at the top of a template page. Choose daily, weekly, monthly and so on, and each time a new row is created from that template. Rows are created while the document is being edited; runs missed while it was closed are created the next time you edit. Example: the <a href="#p/p-dm-tpl2" data-page="p-dm-tpl2">Weekly check-in</a> template (every Monday).',
     '<b>구성원</b>: 문서에 함께하는 사람입니다. 사람 속성(예: <a href="#p/p-dm-tasks" data-page="p-dm-tasks">작업</a>의 담당자)에 넣고, 글에서는 <code>@</code> 다음에 이름을 쳐서 멘션하며, 댓글에는 쓴 사람이 붙습니다. 예: <a href="#p/p-dm-kickoff" data-page="p-dm-kickoff">킥오프 회의록</a>의 참석자 · 할 일 · 댓글, <a href="#p/p-dm-people" data-page="p-dm-people">팀원</a>의 구성원 열.': '<b>Members</b>: the people in this document. Put them in person properties (e.g. Assignee in <a href="#p/p-dm-tasks" data-page="p-dm-tasks">Tasks</a>), mention them in text by typing <code>@</code> and a name, and comments show who wrote them. Example: attendees · to-dos · comments in <a href="#p/p-dm-kickoff" data-page="p-dm-kickoff">Kickoff meeting notes</a>, and the Member column of <a href="#p/p-dm-people" data-page="p-dm-people">Team members</a>.',
-    '<b>나</b>: 설정 › 환경설정 › 구성원 › <b>나</b>에서 이 브라우저에서 내가 어느 구성원인지 정하면, 사람 속성 필터의 <b>나</b>가 그 구성원을 뜻합니다. 예: <a href="#p/p-dm-tasks" data-page="p-dm-tasks">작업</a>의 <b>내 작업</b> 보기(담당자에 나), 작업 트래커의 “내 작업” 보기.': '<b>Me</b>: in Settings › Preferences › Members › <b>Me</b>, choose which member you are in this browser; <b>Me</b> in person filters then means that member. Example: the <b>My tasks</b> view of <a href="#p/p-dm-tasks" data-page="p-dm-tasks">Tasks</a> (Assignee is me), and the task tracker’s “My tasks” view.',
+    '<b>나</b>: 설정 › 일반 › 구성원 › <b>나</b>에서 이 브라우저에서 내가 어느 구성원인지 정하면, 사람 속성 필터의 <b>나</b>가 그 구성원을 뜻합니다. 예: <a href="#p/p-dm-tasks" data-page="p-dm-tasks">작업</a>의 <b>내 작업</b> 보기(담당자에 나), 작업 트래커의 “내 작업” 보기.': '<b>Me</b>: in Settings › General › Members › <b>Me</b>, choose which member you are in this browser; <b>Me</b> in person filters then means that member. Example: the <b>My tasks</b> view of <a href="#p/p-dm-tasks" data-page="p-dm-tasks">Tasks</a> (Assignee is me), and the task tracker’s “My tasks” view.',
 
     // p-help-tasks 예시: 이번 주 할 일
     '예시: 이번 주 할 일': 'Example: This week’s to-dos',

@@ -57,12 +57,15 @@ function openSlash(el, id, start, fromPlus = false) {
 }
 function closeSlash() { if (slash) closeMenu() }
 function slashItems(q, ctx) {
-  q = q.trim().toLowerCase()
-  const pick = (items) => items.filter((it) => !q || (it.label + ' ' + it.kw + ' ' + it.t).toLowerCase().includes(q))
+  q = uiFold(q.trim()) // 악센트 없이: /uberschrift → Überschrift
+  const pick = (items) => items.filter((it) => !q || uiFold(it.label + ' ' + it.kw + ' ' + it.t).includes(q))
     .map((it) => ({ label: it.label, hint: it.hint, icon: it.icon, action: () => applySlash(it.t, ctx) }))
   // 플러그인이 단 항목(plugin 필드 — plugins-runtime.js)은 따로 "플러그인" 구획에
   const list = pick(SLASH_ITEMS), more = pick(MORE_SLASH.filter((it) => !it.plugin)), dbs = pick(DB_SLASH), plg = pick(MORE_SLASH.filter((it) => it.plugin))
-  if (q) return withColorSlash(q, ctx, [...list, ...more, ...dbs, ...plg])
+  if (q) { // 이름이 그대로 맞는 항목을 맨 앞에(설명 낱말로 걸린 것보다)
+    const all = [...list, ...more, ...dbs, ...plg], same = (it) => it.label.toLowerCase() === q
+    return withColorSlash(q, ctx, [...all.filter(same), ...all.filter((it) => !same(it))])
+  }
   // 걸러 찾지 않을 때는 구획으로 나눈다: 기본 블록 · 미디어 · 고급 블록(표·다단·수식·버튼·동기화…) · 데이터베이스
   const part = (set) => pick(SLASH_ITEMS.filter((it) => set.has(it.t)))
   return withColorSlash(q, ctx, [{ section: tt('기본 블록') }, ...pick(SLASH_ITEMS.filter((it) => !SLASH_MEDIA.has(it.t) && !SLASH_ADV.has(it.t))),

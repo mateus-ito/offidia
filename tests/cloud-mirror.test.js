@@ -5,78 +5,15 @@
 // - 편집이 클라우드와 이 파일에 함께 저장된다(앱 코드는 그대로) · 상태 표시 · Ctrl+S 알림
 // - 오프라인이면 이 파일에만 쓰고 "앞서 있음"을 남긴다 → 다시 열어 이을 때 클라우드 내용으로 말없이 바꾸지 않고 묻는다
 // - 저절로 다시 이으면 권한을 알림의 [허용…]에서 묻는다 · 그 전까지 상태 표시에 "이 파일 저장 멈춤"
-// - 다른 곳에서 이 파일을 고쳤으면 덮어쓰지 않고 멈춘다 → [덮어쓰기]
+// - 다른 곳에서 이 파일을 고쳤는데 화면에도 변경이 있으면 덮어쓰지 않고 멈춘다 → [내 버전으로 덮어쓰기]
+//   (그 밖의 외부 수정 — 바로 불러오기 · 닫아 둔 동안의 수정 — 은 cloud-mirror-external.test.js)
 // - 연결 메뉴에서 끄고 켜기 · 클라우드 연결을 끊으면 이 파일에 이어 계속 저장
 // - WebDAV 주소로 이을 때도 같은 체크(대화상자 맨 아래, 단추 바로 위) → 서버와 이 파일에 함께 · 오프라인 · 메뉴 · 끊으면 이 파일에
 const H = require('./lib/harness'), { ok, eq } = H
-const fs = require('fs'), crypto = require('crypto')
+const fs = require('fs')
 const APP_KEY = 'dbx-app-key-mirror'
 const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (400|401|404|409|503)/
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, dropbox-api-arg',
-  'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-expose-headers': 'dropbox-api-result' }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-async function until(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(40) } return false }
-const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
-const send = (route, status, body, extra = {}) => route.fulfill({ status, headers: { ...CORS, 'content-type': typeof body === 'string' ? 'application/octet-stream' : 'application/json', ...extra },
-  body: typeof body === 'string' ? body : JSON.stringify(body) })
-const DOC_OPEN = 'id="offidia-doc">'
-function docBlock(html) { const i = html.indexOf(DOC_OPEN); if (i < 0) return null; const a = i + DOC_OPEN.length; return html.slice(a, html.indexOf('</script>', a)).trim() }
-
-// ---- 가짜 Dropbox(cloud-sync.test.js의 것을 줄였다: 로그인은 토큰을 미리 넣어 건너뛴다) ----
-function fakeDropbox() {
-  const D = { files: new Map(), seq: 1, access: new Set(['dbx-acc-0']), down: false, log: [] }
-  const rev = () => (D.seq++).toString(16).padStart(9, '0')
-  const meta = (f) => ({ '.tag': 'file', id: f.id, name: f.name, path_lower: '/' + f.name.toLowerCase(), path_display: '/' + f.name, rev: f.rev,
-    size: Buffer.byteLength(f.content), server_modified: new Date(f.mtime).toISOString().replace(/\.\d+Z$/, 'Z') })
-  D.put = (name, content) => { const f = { id: 'id:' + crypto.randomBytes(6).toString('hex'), name, content, rev: rev(), mtime: Date.now() }; D.files.set(f.id, f); return f }
-  const find = (p) => D.files.get(p) || [...D.files.values()].find((f) => '/' + f.name.toLowerCase() === String(p).toLowerCase())
-  const notFound = { error_summary: 'path/not_found/..', error: { '.tag': 'path', path: { '.tag': 'not_found' } } }
-  D.handle = async (route) => {
-    const req = route.request(), url = new URL(req.url())
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
-    const hdr = req.headers(), auth = (hdr.authorization || '').replace(/^Bearer /, ''), path = url.pathname
-    D.log.push(path)
-    if (D.down) return send(route, 503, 'service unavailable')
-    if (!D.access.has(auth)) return send(route, 401, { error_summary: 'expired_access_token/..', error: { '.tag': 'expired_access_token' } })
-    const json = () => { try { return JSON.parse(req.postData() || 'null') } catch { return null } }
-    if (path === '/2/files/list_folder') return send(route, 200, { entries: [...D.files.values()].map(meta), cursor: 'c1', has_more: false })
-    if (path === '/2/files/get_metadata') { const f = find((json() || {}).path); return f ? send(route, 200, meta(f)) : send(route, 409, notFound) }
-    if (path === '/2/files/download') {
-      const f = find(JSON.parse(hdr['dropbox-api-arg']).path)
-      return f ? send(route, 200, f.content, { 'dropbox-api-result': asciiJson(meta(f)) }) : send(route, 409, notFound)
-    }
-    if (path === '/2/files/upload') {
-      const arg = JSON.parse(hdr['dropbox-api-arg']), body = req.postDataBuffer().toString('utf8'), mode = arg.mode['.tag']
-      if (mode === 'add') return send(route, 200, meta(D.put(arg.path.replace(/^\//, ''), body)))
-      const f = find(arg.path)
-      if (mode === 'update' && (!f || f.rev !== arg.mode.update)) return send(route, 409, { error_summary: 'path/conflict/file/..', error: { '.tag': 'path', reason: { '.tag': 'conflict', conflict: { '.tag': 'file' } } } })
-      f.content = body; f.rev = rev(); f.mtime = Date.now()
-      return send(route, 200, meta(f))
-    }
-    return send(route, 404, { error_summary: 'unknown endpoint' })
-  }
-  return D
-}
-
-// ---- 이 HTML 파일: 선택 창 대신 디스크의 사본을 읽고 쓰는 가짜 핸들 ----
-// window.__pickOK가 참일 때만 고른 것으로 돌려준다(아니면 취소). 고를 때마다 __pickCalls를 센다
-const FAKE_PICKER = () => {
-  window.__pickCalls = 0
-  window.__pickOK = false
-  const name = decodeURIComponent(location.pathname.split('/').pop())
-  const handle = { kind: 'file', name,
-    queryPermission: async () => 'granted', requestPermission: async () => 'granted', isSameEntry: async () => false,
-    getFile: async () => { const r = await window.__localRead(); return new File([r.text], name, { lastModified: r.mtime }) },
-    createWritable: async () => {
-      const parts = []
-      return { write: async (d) => { parts.push(typeof d === 'string' ? d : await d.text()) }, close: async () => { await window.__localWrite(parts.join('')) }, abort: async () => {} }
-    } }
-  window.showOpenFilePicker = async () => {
-    window.__pickCalls++
-    if (!window.__pickOK) { const e = new Error('The user aborted a request.'); e.name = 'AbortError'; throw e }
-    return [handle]
-  }
-}
+const { sleep, until, docBlock, fakeDropbox, FAKE_PICKER } = require('./lib/mirror-fakes')
 
 ;(async () => {
   const file = H.copy('mirror.html', 'empty+hook')
@@ -221,7 +158,7 @@ const FAKE_PICKER = () => {
   ok(await until(async () => (await ls(linkKey)).ahead === undefined, 3000), 'reopen: no longer ahead once the cloud has it')
 
   // ---- 저절로 다시 잇기: 권한은 알림의 [허용…]에서 ----
-  await page.evaluate((k) => { const l = JSON.parse(localStorage.getItem(k)); l.auto = true; localStorage.setItem(k, JSON.stringify(l)) }, linkKey)
+  await ev('cloudSetAuto(true)')
   await reload()
   ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'auto: reconnects to Dropbox without asking')
   ok(await until(async () => /쓰기 권한을 허용하세요/.test(await toastText()), 3000), 'auto: toast asks to allow writing to this file', await toastText())
@@ -236,19 +173,20 @@ const FAKE_PICKER = () => {
   ok(await until(async () => (await status()).mirror.on), 'auto: on after the user allows it')
   await ev('Object.assign(CLOUD_PACE, { write: 120, max: 500, again: 120, retry: 300, poll: 250 })')
 
-  // ---- 다른 곳에서 이 파일을 고쳤다: 덮어쓰지 않고 멈춘다 → [덮어쓰기] ----
+  // ---- 다른 곳에서 이 파일을 고쳤다: 덮어쓰지 않고 멈춘다 → [내 버전으로 덮어쓰기] ----
   const ext = local().replace('MARK-OFFLINE', 'MARK-EXTERNAL')
+  await ev('clearInterval(MIRROR.poll)') // 감시보다 쓰기가 먼저 알아채게
   externalWrite(ext)
   await addText('MARK-AFTER-EXT')
   ok(await until(async () => (await status()).mirror.stop === 'changed'), 'external: saving to this file stops')
-  ok(/다른 곳에서 바뀌어/.test(await toastText()), 'external: toast says it changed elsewhere', await toastText())
+  ok(/mirror\.html이\(가\) 다른 곳에서 바뀌었는데/.test(await page.textContent('.banner[data-kind="mirror"]')), 'external: banner says it changed elsewhere', await page.textContent('.banner'))
   ok(local().includes('MARK-EXTERNAL') && !local().includes('MARK-AFTER-EXT'), 'external: the other change was not overwritten')
   ok(await until(() => f.content.includes('MARK-AFTER-EXT')), 'external: the cloud still gets the edit')
   await openConn()
   ok((await menuItems()).includes('이 HTML 파일에 다시 저장 시작'), 'external: menu offers to resume', await menuItems())
   await page.keyboard.press('Escape')
-  await page.click('.toast .toast-act')
-  ok(await until(() => local().includes('MARK-AFTER-EXT') && !local().includes('MARK-EXTERNAL')), 'external: [덮어쓰기] writes the screen to this file')
+  await page.click('.banner[data-kind="mirror"] button.primary')
+  ok(await until(() => local().includes('MARK-AFTER-EXT') && !local().includes('MARK-EXTERNAL')), 'external: [내 버전으로 덮어쓰기] writes the screen to this file')
   eq('external: back on', (await status()).mirror.on, true)
 
   // ---- 클라우드 연결 끊기: 이 파일에 이어 계속 저장 ----
@@ -262,6 +200,35 @@ const FAKE_PICKER = () => {
   await addText('MARK-LOCAL-ONLY')
   ok(await until(() => local().includes('MARK-LOCAL-ONLY')), 'disconnect: later edits saved to this file')
   ok(!f.content.includes('MARK-LOCAL-ONLY'), 'disconnect: not to the cloud')
+
+  // ---- 이 파일에 이어져 있을 때 연결 메뉴에서 바로 클라우드로: 끊지 않아도 되고, 이 파일에도 계속 저장한다 ----
+  await openConn()
+  eq('file menu: disconnect, then connect to cloud', await menuItems(), ['파일 연결 끊기', '클라우드에 연결…'])
+  await page.waitForTimeout(300); await page.screenshot({ path: H.tmp('shot-file-conn-menu.png'), clip: { x: 800, y: 0, width: 500, height: 220 } })
+  await page.click('.menu.conn-menu .item:has-text("클라우드에 연결…")')
+  await page.waitForSelector('.modal.cl-modal')
+  eq('file → cloud: keep saving to this file is on', await page.isChecked('.modal .cl-mirror input'), true)
+  await page.click('.modal .acts button:has-text("취소")')
+  await page.waitForSelector('.modal', { state: 'detached' })
+  eq('file → cloud: cancel keeps the file connection', await status().then((s) => [s.connected, !!s.cloud, s.file]), [true, false, 'mirror.html'])
+  await ev('lsSet(MIRROR_PREF, false); MIRROR.known = null') // 전에 끈 적이 있어도, 고른 적 없는 파일이어도(이어 둔 핸들을 쓴다)
+  const filePicks = await page.evaluate(() => window.__pickCalls)
+  await openConn()
+  await page.click('.menu.conn-menu .item:has-text("클라우드에 연결…")')
+  await page.waitForSelector('.modal.cl-modal')
+  eq('file → cloud: on even if turned off before', await page.isChecked('.modal .cl-mirror input'), true)
+  await primary()
+  await page.waitForSelector('.modal .cl-files')
+  await page.fill('.modal .cl-newname', 'from-file.html')
+  await primary()
+  ok(await until(async () => { const s = await status(); return s.cloud === 'dropbox' && s.mirror.on }), 'file → cloud: connected, still saving to this file')
+  eq('file → cloud: this file not picked again', await page.evaluate(() => window.__pickCalls), filePicks)
+  await addText('MARK-FROM-FILE')
+  const f2 = [...D.files.values()].find((x) => x.name === 'from-file.html')
+  ok(await until(() => f2.content.includes('MARK-FROM-FILE') && local().includes('MARK-FROM-FILE')), 'file → cloud: edits go to both')
+  await openConn()
+  await page.click('.menu.conn-menu .item:has-text("클라우드 연결 끊기")')
+  ok(await until(async () => { const s = await status(); return s.connected && !s.cloud }), 'file → cloud: disconnect returns to this file')
 
   // ---- WebDAV 주소: 같은 체크가 보이고(단추 바로 위), 서버와 이 파일에 함께 저장한다 ----
   // 가짜 WebDAV 서버: 강한 ETag · If-Match · CORS(이 파일은 file:// 라 다른 출처). 처음 내용은 지금 이 파일과 같다(같은 문서)
@@ -295,7 +262,7 @@ const FAKE_PICKER = () => {
   await primary()
   ok(await until(async () => { const s = await status(); return s.dav && s.mirror.on }), 'webdav: connected to the address and saving to this file too (file chosen before, no picker)')
   ok(/서버와 이 HTML 파일에 함께 저장됩니다/.test(await toastText()), 'webdav: toast says edits go to the server and this file', await toastText())
-  eq('webdav: remembered for the address (mirror)', await ls(davKey), { url: davAddr, mirror: true })
+  eq('webdav: remembered for the address (mirror)', (({ fp, ...l }) => [l, Array.isArray(fp)])(await ls(davKey)), [{ url: davAddr, mirror: true }, true])
   ok(/dav-mirror\.test · notes\.html \+ 이 파일/.test(await statusText()), 'webdav status: shows "+ 이 파일"', await statusText())
   ok(/이 HTML 파일에 실시간으로 저장됩니다/.test(await page.getAttribute('.status', 'title')), 'webdav status: tooltip says this HTML file is saved too', await page.getAttribute('.status', 'title'))
   await addText('MARK-DAV')

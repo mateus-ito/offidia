@@ -35,9 +35,16 @@ function bindEvents() {
   window.addEventListener('drop', onWindowDrop)
   window.addEventListener('hashchange', onHashChange)
   window.addEventListener('popstate', onHashChange)
-  window.addEventListener('resize', () => { closeMenu(); hideGutter() })
+  window.addEventListener('resize', () => {
+    hideGutter()
+    if (onViewChange()) return
+    closeMenu()
+  })
   ui.scroller.addEventListener('scroll', () => {
-    if (!document.activeElement?.matches('.viewer-zoom-control input')) closeMenu()
+    if (!document.activeElement?.matches('.viewer-zoom-control input')) {
+      if (keepFloatOnScroll()) repositionOpenFloats()
+      else closeMenu()
+    }
     if (!BD) hideGutter()
     if (fmtEl && !fmtLink) updateFmt()
   }, { passive: true })
@@ -47,7 +54,7 @@ function bindEvents() {
     if (menu && !menu.el.contains(e.target) && e.target !== blockCmd?.input) closeMenu()
     if (fmtEl && fmtLink && !fmtEl.contains(e.target)) hideFmt()
   })
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollDisk() })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollDisk(); mirrorPoll() } })
   document.addEventListener('keydown', (e) => {
     if ($('.modal-back')) return
     if (e.target === blockCmd?.input && (e.isComposing || e.keyCode === 229)) return
@@ -56,7 +63,7 @@ function bindEvents() {
     if (mod && (k === 'p' || (k === 'k' && !e.defaultPrevented))) { e.preventDefault(); openSearch(); return }
     if (mod && e.key === '\\') { e.preventDefault(); toggleSidebar(); return }
     if (globalShortcut(e)) return
-    if (S.mode === 'edit' && mod && (k === 'z' || k === 'y') && e.target.tagName !== 'INPUT') {
+    if (S.mode === 'edit' && mod && (k === 'z' || k === 'y') && (e.target.tagName !== 'INPUT' || e.target.dataset.appUndo)) { // appUndo: 아직 아무것도 치지 않은 검색 칸(보기 설정)
       e.preventDefault()
       if (k === 'y' || e.shiftKey) redo(); else undo()
       return

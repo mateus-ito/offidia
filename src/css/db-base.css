@@ -8,7 +8,7 @@
 .db-title::placeholder{color:var(--faint)}
 .db-full{color:var(--faint);text-decoration:none;border-radius:4px;padding:0 6px;font-size:16px}
 .db-full:hover{background:var(--hover);color:var(--fg)}
-.db-bar{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-height:38px;flex-wrap:wrap}
+.db-bar{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-height:38px;flex-wrap:wrap;min-width:0;max-width:100%}
 .db-tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 .db-tab{border:0;background:none;padding:7px 8px;border-radius:5px;cursor:pointer;color:var(--muted);white-space:nowrap;display:flex;gap:5px;align-items:center;position:relative}
 .db-tab:hover{background:var(--hover)}
@@ -16,7 +16,10 @@
 .db-tab.on::after{content:'';position:absolute;inset-inline-start:6px;inset-inline-end:6px;bottom:0;height:2px;background:var(--fg);border-radius:1px}
 .db-tab .vi{font-size:12px}
 .db-tab.add{color:var(--faint);font-size:16px;padding:4px 8px}
-.db-tools{display:flex;align-items:center;gap:2px}
+/* 도구 단추가 보기 줄보다 넓으면 도구 줄만 가로로 민다(검색 칸을 펼친 좁은 화면 등) */
+.db-tools{display:flex;align-items:center;gap:2px;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.db-tools::-webkit-scrollbar{display:none}
+.db-tools>*{flex:none}
 .db-tools>button{border:0;background:none;color:var(--muted);padding:4px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
 .db-tools>button:hover{background:var(--hover)}
 .db-tools>button.on{color:var(--accent)}
@@ -25,7 +28,9 @@
 .db-tools>.db-tool-icon>svg{width:15px;height:15px}
 .db-tools>.db-sort>svg{rotate:90deg}
 .db-tools>.db-tool-icon.on{background:var(--sel)}
-.db-tools>.db-tool-icon:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* 줄이 넘치는 것을 자르므로 포커스 테두리는 단추 안쪽에 그린다 */
+.db-tools>:is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.db-tools>:is(.db-new,.db-new-more):focus-visible{outline-color:#fff}
 .db-tools>.db-new{background:var(--accent);color:#fff;font-weight:500;margin-inline-start:4px}
 .db-tools>.db-new:hover{background:var(--accent);filter:brightness(1.08)}
 .db-sbox{display:flex;align-items:center;gap:2px;color:var(--muted);border-radius:5px;padding:0 6px;cursor:text;height:28px}

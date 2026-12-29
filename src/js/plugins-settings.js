@@ -34,9 +34,11 @@ function stPlugins(repaint) {
         kw: 'safe mode plugins off', ctl: stSwitch(!plgSafe(), (on) => { plgSetSafe(!on); repaint() }, { label: tt('플러그인 실행'), disabled: plgSafeUrl }) },
     ] },
     { name: tt('만들기'), rows: [
+      !app && { key: 'plg-ai', name: tt('AI로 만들기'), desc: tt('원하는 블록 · 보기 · 페이지를 AI 채팅에 설명하면 만들어 줍니다. 설치하기 전에 권한과 코드를 보여 줍니다.'), kw: 'ai custom block build',
+        ctl: stBtn(tt('AI에게 설명하기'), () => plgAiStart()) },
       { key: 'plg-docs', name: tt('플러그인 만들기'), desc: tt('플러그인 API와 예제는 안내 문서에 있습니다. 코딩 에이전트에게 안내 문서를 주고 만들게 할 수도 있습니다.'),
         kw: 'develop api sdk', ctl: stLink(tt('안내 문서'), PLG_DOCS) },
-    ] },
+    ].filter(Boolean) },
   ].filter(Boolean)
 }
 /** 돌고 있는 플러그인이 단 것: 명령 2 · 블록 1 … */

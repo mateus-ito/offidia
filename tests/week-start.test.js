@@ -1,5 +1,5 @@
 // 주 시작 요일(이슈 #31). 노션 실측(2026-12-19)대로 둘로 나뉜다:
-//  - 사람(이 브라우저)의 설정 — 설정 창 › 환경설정 › 주 시작 요일(자동 · 일요일 · 월요일): 캘린더 보기 · 날짜 고르기 · 날짜 멘션의 달력,
+//  - 사람(이 브라우저)의 설정 — 설정 창 › 일반 › 주 시작 요일(자동 · 일요일 · 월요일): 캘린더 보기 · 날짜 고르기 · 날짜 멘션의 달력,
 //    타임라인의 주 눈금. 자동은 날짜 형식 지역의 주 정보(ko-KR 일요일, en-GB 월요일).
 //  - 보기의 설정 — 주로 묶은 그룹 · 차트 X축의 "한 주를 시작할 요일"(groupCfg.weekStart · chart.weekStart). 사람 설정을 바꿔도 그대로이고,
 //    새로 "주"를 고를 때만 사람 설정을 기본값으로 적는다.
@@ -53,9 +53,9 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'W', home: 'h', pages:
     eq('ko-KR: 자동은 일요일', await x('[UI_WEEK_AUTO, UI_WEEK_START, uiWeekSaved()]'), [0, 0, null])
 
     // ---- 설정 창의 줄 ----
-    await x('void openSettings("prefs")'); await w(200)
+    await x('void openSettings("general")'); await w(200)
     const sel = '.st-row[data-key="week"] select'
-    eq('설정 창 › 환경설정 › 주 시작 요일: 자동(일요일) · 일요일 · 월요일', await ev((s) => { const e = document.querySelector(s); return e && [e.closest('.st-row').querySelector('.st-name').textContent === '주 시작 요일', [...e.options].map((o) => [o.value, o.textContent]), e.value] }, sel),
+    eq('설정 창 › 일반 › 주 시작 요일: 자동(일요일) · 일요일 · 월요일', await ev((s) => { const e = document.querySelector(s); return e && [e.closest('.st-row').querySelector('.st-name').textContent === '주 시작 요일', [...e.options].map((o) => [o.value, o.textContent]), e.value] }, sel),
       [true, [['', '자동 (일요일)'], ['sun', '일요일'], ['mon', '월요일']], ''])
     await page.keyboard.press('Escape'); await w(150)
 
@@ -66,7 +66,7 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'W', home: 'h', pages:
     eq('캘린더 보기: 일요일 시작(2026년 12월)', await cal(), { dow: ['일', '월', '화', '수', '목', '금', '토'], first: '2026-11-29', n: 35 })
 
     // ---- 월요일로 바꾸기: 달력은 바로 바뀌고, 이미 주로 묶은 보기는 그대로 ----
-    await x('void openSettings("prefs")'); await w(200)
+    await x('void openSettings("general")'); await w(200)
     await page.selectOption(sel, 'mon'); await w(150)
     eq('고른 값 저장 · 바로 반영(창을 다시 열지 않음)', [await ev(() => localStorage.getItem('offidia:week-start')), await x('UI_WEEK_START'), await ev((s) => document.querySelector(s).value, sel)], ['"mon"', 1, 'mon'])
     await page.keyboard.press('Escape'); await w(150)
@@ -146,7 +146,7 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'W', home: 'h', pages:
       [{ by: 'month' }, { by: 'week', weekStart: 1 }, { by: 'week' }])
 
     // ---- 일요일 · 자동으로 되돌리기 ----
-    await x('void openSettings("prefs")'); await w(200)
+    await x('void openSettings("general")'); await w(200)
     await page.selectOption(sel, 'sun'); await w(150)
     eq('일요일', [await ev(() => localStorage.getItem('offidia:week-start')), await x('UI_WEEK_START')], ['"sun"', 0])
     await page.selectOption(sel, ''); await w(150)
@@ -163,7 +163,7 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'W', home: 'h', pages:
     // ---- 다른 언어: 요일 이름은 그 언어로 ----
     {
       const E = await open('en-GB')
-      await E.x('void openSettings("prefs")'); await E.w(200)
+      await E.x('void openSettings("general")'); await E.w(200)
       eq('en-GB: First day of the week — Auto (Monday)', await E.ev((s) => { const e = document.querySelector(s); return e && [/First day of the week/.test(e.closest('.st-row').textContent), [...e.options].map((o) => o.textContent)] }, sel),
         [true, ['Auto (Monday)', 'Sunday', 'Monday']])
       ok(!E.errs.length, 'en-GB: no console errors', E.errs.slice(0, 5))

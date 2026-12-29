@@ -3,7 +3,8 @@
 A plugin can add to an offidia document:
 - commands, with keyboard shortcuts and toolbar buttons
 - slash items
-- custom blocks and whole page types
+- custom blocks and whole page types, connected to the databases and pages you pick
+- modules in the layout of database pages
 - database views
 - panels in the right sidebar
 - items in the status bar
@@ -18,9 +19,9 @@ Plugins run in a sandbox. That is the difference from most note apps:
 
 - **No access to offidia or the browser.** A plugin runs in an `<iframe sandbox="allow-scripts">` with an opaque origin. It cannot touch the offidia page, this browser's `localStorage` (AI keys, cloud tokens), file handles or other plugins.
 - **Network only to declared origins.** A Content Security Policy blocks all network access except the origins the plugin declares in `permissions` (`net:https://api.example.com`).
-- **Document access by permission.** It reads the document only with `doc:read`. It changes the document only with `doc:write`, in edit mode, through undoable operations. It uses your AI provider only with `ai`, and never sees the key.
+- **Document access by permission.** It reads the document only with `doc:read`, or just the databases and pages you connect to it with `linked:read`. It changes them only with `doc:write` or `linked:write`, in edit mode, through undoable operations. It uses your AI provider only with `ai`, and never sees the key.
 - **Review before anything runs.** The person installing a plugin sees its permissions first. Each browser approves a plugin by the sha256 of its code. A file that arrives with a new or changed plugin (from a coworker, a sync or a coding agent) runs nothing until someone reviews it in **Settings › Plugins**.
-- **Code stays out of the document.** Plugin code is not part of the document JSON, so the AI agent and document imports cannot add code.
+- **Code stays out of the document.** Plugin code is not part of the document JSON, so document imports cannot add code. The AI chat can write a plugin for you, but installing it always asks first and shows its permissions and code, even in a chat that allows all edits.
 
 Example plugins to read and copy: **https://github.com/cr545l/offidia-plugin-demo**.
 
@@ -95,12 +96,16 @@ A **bundle** is the same in one JSON file: `{ "manifest": {…}, "main": "…", 
 | Permission | Allows |
 | --- | --- |
 | *(none)* | Its own blocks' data, the rows of a database view it draws, its settings and storage, `ui.*`, events other than `change` and `selection`. |
+| `linked:read` | Only what the user connects to a block or view (see [Connected data](#connected-data)), plus the title and property values of the page the block is on (`ctx.containingPage`). |
+| `linked:write` | Changing those: rows of connected databases (connected properties only), connected pages, the containing page (edit mode only, undoable). |
 | `doc:read` | `doc.pages`, `doc.page`, `doc.children`, `doc.markdown`, `doc.query`, `doc.selection`, and the `change` and `selection` events. |
 | `doc:write` | `doc.appendBlocks`, `doc.appendMarkdown`, `doc.createPage`, `doc.updatePage`, `doc.deletePage`, `doc.updateBlock`, `doc.deleteBlocks`, `doc.addRow`, `doc.updateRow` (edit mode only, undoable). |
 | `ai` | `ai.complete`: a request through the AI provider set up in this browser (Settings › AI). The plugin gets the answer, never the key. |
 | `net:https://host` | `fetch`, images, media and fonts from that origin. `net:https://*.example.com` covers subdomains. `http://localhost` and `http://127.0.0.1` are allowed for development. |
 
-`doc:read` with any `net:` permission means the plugin *can* send document content to that origin. The review dialog says so.
+Prefer `linked:read` and `linked:write` to `doc:read` and `doc:write`: the plugin then sees only what the person chose. `doc:read` and `doc:write` also cover connected databases and pages, but `ctx.containingPage` needs `linked:read`.
+
+`doc:read` or `linked:read` with any `net:` permission means the plugin *can* send document content to that origin. The review dialog says so.
 
 AI tools (`ai.tool`) need no permission. The AI chat asks the user before each call, unless the chat allows external tools.
 
@@ -142,7 +147,7 @@ So **register everything at the top level** of `main.js`: each frame needs the d
 ```js
 offidia.api        // 1
 offidia.version    // offidia version, e.g. "1.4.250"
-offidia.lang       // app language: "en" | "ko" | "ja" | "zh" | "es" | "fr"
+offidia.lang       // app language: "en" | "ko" | "ja" | "zh" | "es" | "fr" | "de" | "pt" | "ro" | "ar" | "he"
 offidia.locale     // the locale offidia formats numbers and dates with, e.g. "ko-KR", "es-419"
 offidia.i18n(dict) // a translate function, see Languages
 offidia.context    // "main" | "block" | "view" | "panel"
@@ -229,7 +234,7 @@ offidia.blocks.define('counter', {
 })
 ```
 
-`ctx` is `{ kind, data, edit, page, blockId, pageId, theme, update(data, snapshot) }`.
+`ctx` is `{ kind, data, edit, page, module, blockId, pageId, theme, update(data, snapshot) }`, plus `sources`, `pages`, `containingPage` and `connect()` from [Connected data](#connected-data).
 
 - `data` is stored in the document (any JSON, up to 256 KB). `ctx.update` works in edit mode and is one undo step. offidia does not send your own update back to the frame.
 - `snapshot` is what the block shows when the plugin does not run, for example:
@@ -237,8 +242,68 @@ offidia.blocks.define('counter', {
   - an older offidia.
 
   Search, Markdown and HTML export use it too. Give `{ text }` and/or `{ html }`. HTML is cleaned to inline formatting.
-- The frame height follows the content.
+- The frame height follows the content (24 to 10,000 px). In edit mode people can drag the bottom edge to fix the height; `#root` then scrolls. **Fit content** in the block menu undoes it.
+- `/custom` in the / menu lists all plugin blocks.
 - The frame gets the app's colors as CSS variables (`--bg`, `--fg`, `--muted`, `--line`, `--accent`, …) and `color-scheme`.
+
+### Connected data
+
+A block declares the *shape* of the data it needs. The person who adds the block picks the database, and which of its properties fills each slot. The same block then works with any database, whatever its columns are called, and the plugin sees only the connected properties. This is offidia's version of Notion's custom blocks. Needs offidia 1.4.281 (`minAppVersion`).
+
+```js
+offidia.blocks.define('open-tasks', {
+  name: 'Open tasks',
+  dataSources: {
+    tasks: {
+      name: 'Tasks',
+      properties: {
+        name: { name: 'Name', type: 'title' },
+        done: { name: 'Done', type: 'checkbox' },
+        due: { name: 'Due', type: 'date', optional: true },
+        state: { name: 'State', type: ['select', 'status'], optional: true },   // any of these types
+      },
+    },
+  },
+  pages: { brief: { name: 'Project brief', optional: true } },
+  render(el, ctx) { this.update(el, ctx) },
+  update(el, ctx) {
+    const { tasks } = ctx.sources
+    if (tasks.status !== 'ok') { el.textContent = 'Connect a task database.'; return }
+    el.replaceChildren(...tasks.rows.filter((r) => !r.values.done).map((r) => {
+      const b = document.createElement('button')
+      b.textContent = r.values.name
+      b.disabled = !ctx.edit
+      b.onclick = () => tasks.update(r.id, { done: true })
+      return b
+    }))
+  },
+})
+```
+
+`"permissions": ["linked:read", "linked:write"]` is all this needs.
+
+**Connecting.** Until every required slot is filled, offidia shows a line above the block with **Connect data…** (edit mode). Later it is in the block menu, in the corner of the block on hover, in a view's settings and in the layout editor. offidia fills in properties with the same name, then required ones by type. It can also create a matching database or a missing property. A plugin can open the dialog with `ctx.connect()`, but it cannot read or change the choice by itself.
+
+`ctx.sources.<key>`:
+
+| Field | Value |
+| --- | --- |
+| `status` | `ok`, `not_bound` (nothing connected), `unavailable` (the database is gone), `no_permission` (`linked:read` is missing) |
+| `id`, `title` | The connected database |
+| `properties` | `{ <key>: { id, name, type, options? } }`, or `null` for a slot with no property |
+| `missing` | Keys of required slots with no property |
+| `rows` | `[{ id, title, icon, values: { <key>: value } }]`, up to 2000; empty values are `null` |
+| `more` | `true` when there are more rows |
+| `add(values)`, `update(rowId, values)`, `remove(rowId)` | Values by declared key. `add` gives the new row's id; `remove` moves the row to the trash. |
+| `openRow(rowId)` | Opens the row |
+
+`ctx.pages.<key>` is `{ status, id, title, icon, values?, update({ title, icon, values }), open() }`. `ctx.containingPage` is the same for the page the block is on, without `status`; it is `null` without `linked:read`. `values` is there when the page is a database row, by property name.
+
+Rows are live. When anything changes (a cell, an undo, a sync), `update(el, ctx)` runs again with new values. Filter and sort them with ordinary JavaScript.
+
+A **full page type** and a **database view** take `dataSources` and `pages` too. In a view, a data source with nothing connected is the view's own database, with the view's filters and sorts, and needs no permission to read. Declare one to let people choose which column is which.
+
+**Layout modules.** Every block type can also be placed in the layout of a database's pages: open a row › **Customize layout** › **+** › **Custom blocks**. It then shows on every row of that database. `ctx.module` is `true`, `ctx.containingPage` is the row, and `ctx.data` is shared by all rows, so keep what belongs to one row in its properties.
 
 ### Page types
 
@@ -272,6 +337,7 @@ The view is listed by its `name` and `icon` in a database's **+** (add view) men
   - values are numbers, text, true/false, option names (lists for multi-select), `{ id, title }` for relations, dates as `YYYY-MM-DD` (with `THH:mm` when a time is set, and `start/end` for a range), and created or edited times as ISO moments.
 - `openRow(id)`: opens a row.
 - `updateRow(id, values)` and `addRow({ title, values, markdown })`: need `doc:write`.
+- `sources`, `pages` and `connect()`: see [Connected data](#connected-data).
 
 A view reads the rows of its own database without `doc:read`.
 
@@ -287,7 +353,7 @@ offidia.statusBar.add({
 })
 ```
 
-- Items appear next to the save status: in the top bar, or at the bottom of the window if the user chose that in Settings › Preferences › Status position.
+- Items appear next to the save status: in the top bar, or at the bottom of the window if the user chose that in Settings › Style › Status position.
 - To change an item, call `add` again with the same `id`. `add` returns a function that removes the item.
 - Up to 5 items per plugin. Add them from the main context (at the top level of `main.js` or from commands and events there), not from a block, view or panel.
 - For progress of a running command use `offidia.ui.progress`, not a status item.
@@ -400,6 +466,7 @@ await offidia.ui.toast(text)
 await offidia.ui.progress(text)   // in the status at the top until the running command settles; outside a command, until ui.progress() (at most 2 minutes)
 await offidia.ui.openPage(id)
 await offidia.ui.openPanel(panelId)
+await offidia.ui.openUrl('https://…')   // an https address of a net: origin; asks with the whole address, then opens a new tab. true, or false when declined
 ```
 
 Every change is one undo step and works only in edit mode.
@@ -417,7 +484,7 @@ What a plugin may add or change:
 
 ### Languages
 
-offidia's app is in English, Korean, Japanese, Simplified Chinese, Spanish, French, Arabic and Hebrew. Changing the app language reloads the page, so a plugin always starts in the language it will show. Arabic (`ar`) and Hebrew (`he`) mirror the app from right to left; when `offidia.lang` is one of them, set `dir="rtl"` on what your frames draw.
+offidia's app is in English, Korean, Japanese, Simplified Chinese, Spanish, French, German, Brazilian Portuguese (`pt`), Romanian (`ro`), Arabic and Hebrew. Changing the app language reloads the page, so a plugin always starts in the language it will show. Arabic (`ar`) and Hebrew (`he`) mirror the app from right to left; when `offidia.lang` is one of them, set `dir="rtl"` on what your frames draw.
 
 - **Name and description**: `manifest.locales` (and the same field in `catalog.json`) translates them. offidia shows the app language's text in Browse, the review dialog, settings, menus and fallbacks, and the default `name` / `description` where a language is missing. The translations are part of the plugin's code hash like the rest of the manifest.
 - **Everything the plugin shows** (command names, slash items, block, page, view and panel names, setting labels, toasts, what frames draw): translate it in `main.js`. `offidia.i18n` picks a table by `offidia.lang`, falls back to `en`, then to the first table, then to the key, and fills in `{name}` placeholders:
@@ -503,6 +570,10 @@ More in the [demo repository](https://github.com/cr545l/offidia-plugin-demo):
 - an AI summary block with an AI tool;
 - a weather block with network access and settings;
 - a theme.
+
+## Building a block in the AI chat
+
+Settings › Plugins › **Build with AI**, or `/custom` › **Build a custom block with AI**, opens the AI chat. Describe what you want. The agent reads a short version of this page, writes the plugin and asks to install it with its permissions and full code on the card. After that it places the block, connects it to your databases, reads back its errors and fixes them. To change a block later, ask in the chat.
 
 ## Writing plugins with a coding agent
 

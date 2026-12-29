@@ -224,8 +224,15 @@ function encPassDialog({ title, desc, ok = tt('확인'), note = '', confirm = fa
     pass.focus()
   })
 }
+const ENC_ASKING = new Map() // kid → 지금 묻고 있는 약속: 클라우드와 이 HTML 파일(cloud-mirror.js)이 함께 잠겨도 창은 하나만
 /** 이 탭이 모르는 키로 잠긴 파일: 암호를 물어 키를 얻는다. name: 파일 이름(보일 것) */
-async function encAsk(env, name) {
+function encAsk(env, name) {
+  const kid = encKid(env.salt, env.iter)
+  let p = ENC_ASKING.get(kid)
+  if (!p) { p = encAskPass(env, name).finally(() => ENC_ASKING.delete(kid)); ENC_ASKING.set(kid, p) }
+  return p
+}
+async function encAskPass(env, name) {
   if (!encAvailable()) { toast(tt('이 브라우저(또는 http 주소)에서는 암호를 풀 수 없습니다. 파일로 열거나 https 주소로 여세요.'), 6000); return null }
   let key = null
   const salt = encUnB64(env.salt)

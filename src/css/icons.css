@@ -21,6 +21,11 @@
 .menu-slash .item .ic .icn{width:18px;height:18px}
 /* 고르기 칸(ui-select.js)을 펼친 목록 · 닫힌 칸의 아이콘 */
 .menu-sel{z-index:125}
+/* 목록 위 검색 칸(속성 고르기): 스크롤해도 위에 남는다 */
+.menu.has-head{padding-top:0;scroll-padding-top:46px}
+.menu-q{position:sticky;top:0;z-index:1;padding:8px 8px 6px;background:var(--bg)}
+.menu-q .lay-q{display:block;box-sizing:border-box;width:100%;margin:0;font:inherit;font-size:14px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:4px 8px;outline:none}
+.menu-q .lay-q:focus{border-color:var(--accent)}
 select.has-ic{background-image:var(--sel-ic)!important;background-repeat:no-repeat!important;background-position:8px 50%!important;background-size:16px 16px!important;padding-inline-start:30px!important}
 select.has-ic:dir(rtl){background-position:right 8px center!important}
 

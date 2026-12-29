@@ -1,5 +1,5 @@
 // AI 프로바이더 설정: 설정 창 › AI 에 칸이 바로 있다(따로 뜨는 대화상자 없음). OpenAI · OpenRouter 키와 기본 모델을 고치면 곧바로
-// 이 브라우저(localStorage)에만 저장하고 문서 · 저장 파일에는 넣지 않는다(로컬 모델 칸은 ai-local.test.js, Anthropic은 ai-anthropic.test.js).
+// 이 브라우저(localStorage)에만 저장하고 문서 · 저장 파일에는 넣지 않는다(로컬 모델 칸은 ai-local.test.js, Anthropic은 ai-anthropic.test.js, 직접 추가하는 곳은 ai-custom.test.js).
 // 연결 확인은 프로바이더 주소를 가로채 가짜 응답으로 본다(네트워크를 쓰지 않는다).
 const H = require('./lib/harness'), { ok, eq } = H
 const OPENAI_KEY = 'sk-test-openai-1234567890abcd'
@@ -52,14 +52,18 @@ const LS = 'offidia:ai-providers'
   ok(/AI 프로바이더/.test(item) && /키를 넣지 않음/.test(item), 'settings: AI 프로바이더 row shows "no key"', item)
   eq('settings: AI page uses the sparkles icon', await page.evaluate(() => document.querySelector('.st-item[data-page="ai"] svg')?.dataset.icon), 'sparkles')
   ok((await n('.modal')) === 1 && (await n('.modal.ai-modal')) === 0, 'inline: no separate dialog')
-  eq('inline: provider sections (cloud three + local)', await page.evaluate(() => [...document.querySelectorAll('.ai-prov')].map((e) => e.dataset.provider)), ['openai', 'openrouter', 'anthropic', 'local'])
+  eq('inline: provider sections (cloud three + local + opencode)', await page.evaluate(() => [...document.querySelectorAll('.ai-prov')].map((e) => e.dataset.provider)), ['openai', 'openrouter', 'anthropic', 'local', 'opencode'])
   eq('inline: rows', await page.evaluate(() => [...document.querySelectorAll('.st-main .st-row')].map((r) => r.dataset.key)),
-    ['ai', 'ai-openai-key', 'ai-openai-model', 'ai-openrouter-key', 'ai-openrouter-model', 'ai-anthropic-key', 'ai-anthropic-model', 'ai-local-base', 'ai-local-key', 'ai-local-model'])
-  eq('inline: default provider choices', await page.evaluate(() => [...document.querySelectorAll('.st-row[data-key="ai"] select.ai-active option')].map((o) => o.value)), ['openai', 'openrouter', 'anthropic', 'local'])
-  eq('inline: key inputs are password fields', await page.evaluate(() => [...document.querySelectorAll('.ai-key')].map((e) => e.type)), ['password', 'password', 'password', 'password'])
+    ['ai', 'ai-add', 'ai-openai-key', 'ai-openai-model', 'ai-openrouter-key', 'ai-openrouter-model', 'ai-anthropic-key', 'ai-anthropic-model', 'ai-local-base', 'ai-local-key', 'ai-local-model', 'ai-opencode-base', 'ai-opencode-key', 'ai-opencode-model'])
+  await page.click('.st-item[data-page="stt"]')
+  eq('inline: speech recognition has its own page', await page.evaluate(() => [document.querySelector('.st-main .st-title').textContent, [...document.querySelectorAll('.st-main .st-row')].map((r) => r.dataset.key)]),
+    ['음성 인식', ['stt', 'stt-model', 'stt-lang', 'stt-keep', 'stt-left']])
+  await openSettingsAi()
+  eq('inline: default provider choices', await page.evaluate(() => [...document.querySelectorAll('.st-row[data-key="ai"] select.ai-active option')].map((o) => o.value)), ['openai', 'openrouter', 'anthropic', 'local', 'opencode'])
+  eq('inline: key inputs are password fields', await page.evaluate(() => [...document.querySelectorAll('.ai-key')].map((e) => e.type)), ['password', 'password', 'password', 'password', 'password'])
   ok(await page.evaluate(() => [...document.querySelectorAll('.ai-verify')].every((b) => b.disabled)), 'inline: verify is disabled without a key')
   const links = await page.evaluate(() => [...document.querySelectorAll('.ai-link')].map((a) => [a.href, a.target, a.rel]))
-  ok(links.length === 3 && links.every(([href, t, rel]) => /^https:\/\//.test(href) && t === '_blank' && /noopener/.test(rel)), 'inline: key pages open in a new tab with noopener', links)
+  ok(links.length === 3 && links.every(([href, t, rel]) => /^https:\/\//.test(href) && t === '_blank' && /noopener/.test(rel) && !href.includes('?')), 'inline: key pages open in a new tab with noopener and no tracking parameters', links)
   ok(/공용 컴퓨터/.test(await page.locator('.st-main .st-foot').textContent()), 'inline: storage note under the sections')
   await page.screenshot({ path: H.tmp('shot-ai-empty.png') })
 
@@ -124,7 +128,7 @@ const LS = 'offidia:ai-providers'
   await closeSettings()
   await openSettingsAi()
   ok(/OpenRouter 사용 중/.test(await aiRow()), 'reopen: row shows the active provider')
-  eq('reopen: saved values restored', await page.evaluate(() => [...document.querySelectorAll('.ai-prov')].map((s) => [s.querySelector('.ai-key').value, s.querySelector('.ai-model').value])), [[OPENAI_KEY, 'gpt-a'], [OR_KEY, ''], ['', ''], ['', '']])
+  eq('reopen: saved values restored', await page.evaluate(() => [...document.querySelectorAll('.ai-prov')].map((s) => [s.querySelector('.ai-key').value, s.querySelector('.ai-model').value])), [[OPENAI_KEY, 'gpt-a'], [OR_KEY, ''], ['', ''], ['', ''], ['', '']])
   eq('reopen: active provider restored', await page.inputValue('.ai-active'), 'openrouter')
   ok(/저장된 키 …abcd/.test(await state('openai')), 'reopen: state shows the saved key tail')
 
@@ -161,14 +165,14 @@ const LS = 'offidia:ai-providers'
 
   // 망가진 저장 값도 견딘다
   await page.evaluate((k) => localStorage.setItem(k, '{"active":"nope","openai":{"key":42},"openrouter":"x"}'), LS)
-  eq('robust: malformed storage reads as empty', await ev('aiSettings()'), { active: '', openai: { key: '', model: '' }, openrouter: { key: '', model: '' }, anthropic: { key: '', model: '' }, local: { key: '', model: '', base: '' } })
+  eq('robust: malformed storage reads as empty', await ev('aiSettings()'), { active: '', openai: { key: '', model: '' }, openrouter: { key: '', model: '' }, anthropic: { key: '', model: '' }, local: { key: '', model: '', base: '' }, opencode: { key: '', model: '', base: '' } })
   await page.evaluate((k) => localStorage.removeItem(k), LS)
 
   // 보기 모드에서도 고친다(이 브라우저 설정)
   await page.evaluate(() => window.offidia.setMode('view'))
   await page.waitForSelector('body:not(.editing)')
   await openSettingsAi()
-  ok((await n('.ai-prov')) === 4 && !(await page.evaluate(() => document.querySelector('.ai-prov .ai-key').disabled)), 'view mode: fields are there and editable')
+  ok((await n('.ai-prov')) === 5 && !(await page.evaluate(() => document.querySelector('.ai-prov .ai-key').disabled)), 'view mode: fields are there and editable')
   await closeSettings()
   ok(!errs.length, 'no console errors (light)', errs.slice(0, 5))
 

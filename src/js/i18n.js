@@ -1,16 +1,17 @@
 // ---- 다국어: 화면 글의 언어 ------------------------------------------------------------
 // 화면에 보이는 글은 한국어 원문을 그대로 키로 쓴다: tt('검색') → 지금 언어의 번역, 없으면 원문(한국어).
 // - 자리 표시: tt('속성 “{name}”이 없습니다', { name }) — {이름}이 vars의 값으로 바뀐다(vars에 없는 이름은 그대로 둔다).
-// - 복수형: 번역 값이 { one, other } 객체면 vars.n(없으면 첫 숫자 값)으로 고른다(Intl.PluralRules).
+// - 복수형: 번역 값이 { one, other } 객체면 vars.n(없으면 첫 숫자 값)으로 고른다(Intl.PluralRules). 루마니아어는 { one, few, other }(1 pagină · 2 pagini · 20 de pagini).
 // - 같은 원문이 자리마다 다르게 옮겨져야 하면 셋째 인자로 맥락을 준다: tt('제목', null, 'heading') → 사전 키 'heading::제목'.
 // - 문장 가운데에 요소(굵은 글씨 · 링크)를 끼우려면 ttParts('… {kind} …', { kind: h('b', null, …) }) — 같은 규칙의 사전 키를 쓴다.
 // - 첫 인자는 늘 글자 그대로(문자열 리터럴)여야 한다. node tools/i18n.mjs 가 소스에서 키를 모아 빠진 번역을 찾는다.
-// - 사전: I18N[언어] = { 원문: 번역 }. 영어는 i18n-en.js, 중국어(간체)는 i18n-zh.js, 일본어는 i18n-ja.js. 새 문구를 쓰면 node tools/i18n.mjs --sync 로 자리를 만든다.
-// - 언어는 이 브라우저(localStorage)에 두고, 없으면 브라우저 언어를 따른다(모르는 언어면 영어. zh-TW · zh-HK도 간체 중국어로).
+// - 사전: I18N[언어] = { 원문: 번역 }. 영어는 i18n-en.js, 중국어(간체)는 i18n-zh.js, 일본어는 i18n-ja.js, 독일어는 i18n-de.js, 포르투갈어(브라질)는 i18n-pt.js, 루마니아어는 i18n-ro.js …. 새 문구를 쓰면 node tools/i18n.mjs --sync 로 자리를 만든다.
+//   빌드한 파일에는 사전들이 압축한 묶음으로 들어가고, 부팅할 때 화면 언어의 것만 I18N 에 채워진다(dict-pack.js).
+// - 언어는 이 브라우저(localStorage)에 두고, 없으면 브라우저 언어를 따른다(모르는 언어면 영어. zh-TW · zh-HK도 간체 중국어로, pt-PT도 브라질 포르투갈어로).
 //   부팅할 때 한 번 정하므로 모듈 최상위의 표·상수도 tt()로 만들 수 있다. 바꾸면 저장을 마친 뒤 다시 연다.
 // - 번역하지 않는 한글(입력을 알아듣는 패턴, 검색 키워드 등)은 그 줄 끝에 // i18n-ignore 를 단다.
 const UI_LANG_KEY = 'offidia:lang'
-const UI_LANGS = { ko: '한국어', en: 'English', es: 'Español', fr: 'Français', zh: '简体中文', ja: '日本語', ar: 'العربية', he: 'עברית' } // i18n-ignore — 언어 이름은 늘 그 언어로 적는다
+const UI_LANGS = { ko: '한국어', en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', pt: 'Português (Brasil)', ro: 'Română', zh: '简体中文', ja: '日本語', ar: 'العربية', he: 'עברית' } // i18n-ignore — 언어 이름은 늘 그 언어로 적는다
 const I18N = {}
 const UI_LANG = (() => {
   let saved = null
@@ -24,7 +25,9 @@ const UI_LANG = (() => {
 // 숫자 표기 · 글자 정렬 · 복수형: 늘 화면 언어의 기본 로캘이다. 지역을 따르게 하면 안 된다 — 화면에 보인 숫자를 다시 읽는 곳이
 // 있어서(데이터베이스 칸 복사 → 붙여넣기, CSV, 차트) 소수점이 쉼표인 지역(en-ZA 1 234,5 · en-CH 1'234.5)에서 값이 바뀐다.
 // 아랍어는 라틴 숫자(0-9)로 쓴다: 지역(ar-EG · ar-SA)에 따라 아랍-인도 숫자(١٢٣)가 나오면 화면의 숫자 · 날짜를 다시 읽는 곳이 깨진다.
-const UI_LOCALE = { ko: 'ko-KR', en: 'en-US', es: 'es-419', fr: 'fr-CA', zh: 'zh-CN', ja: 'ja-JP', ar: 'ar-u-nu-latn', he: 'he-IL' }[UI_LANG]
+const UI_LOCALE = { ko: 'ko-KR', en: 'en-US', es: 'es-419', fr: 'fr-CA', de: 'de-DE', pt: 'pt-BR', ro: 'ro-RO', zh: 'zh-CN', ja: 'ja-JP', ar: 'ar-u-nu-latn', he: 'he-IL' }[UI_LANG]
+/** 화면 언어의 소수점 글자('.' 또는 ','). 독일어 · 포르투갈어 · 루마니아어 · 프랑스어는 언어 자체가 쉼표(1.234,5)라, 화면의 숫자를 다시 읽는 parseNum이 이것을 따른다 */
+const UI_NUM_DEC = (() => { try { return (new Intl.NumberFormat(UI_LOCALE).formatToParts(1.5).find((p) => p.type === 'decimal') || {}).value || '.' } catch { return '.' } })()
 // ---- 글 방향: 아랍어 · 히브리어 화면은 오른쪽에서 왼쪽으로(노션처럼 화면 전체를 거울처럼 뒤집는다) ----
 // CSS는 논리 속성(margin-inline-start · inset-inline-end …)으로 쓰므로 html의 dir만 바꾸면 따라온다. 자리를 계산하는 JS는 UI_RTL을 본다.
 // 문서의 글 방향은 화면 언어와 따로다: 블록마다 첫 글자로 정하고(dir=auto), 블록 메뉴에서 직접 정할 수 있다(text-dir.js).
@@ -38,6 +41,7 @@ const UI_REGIONS = {
   en: ['en-US', 'en-GB', 'en-AU', 'en-NZ', 'en-IE', 'en-CA', 'en-IN', 'en-ZA'], 
   es: ['es-419', 'es-CL', 'es-MX', 'es-ES', 'es-US', 'es-CA'],
   fr: ['fr-CA', 'fr-FR', 'fr-BE', 'fr-CH'],
+  de: ['de-DE', 'de-AT', 'de-CH'], pt: ['pt-BR', 'pt-PT'], ro: ['ro-RO', 'ro-MD'],
   zh: ['zh-CN', 'zh-SG', 'zh-TW', 'zh-HK'], ja: ['ja-JP'],
   ar: ['ar-EG', 'ar-SA', 'ar-AE', 'ar-JO', 'ar-LB', 'ar-MA', 'ar-DZ', 'ar-TN'], he: ['he-IL'],
 }
@@ -56,6 +60,10 @@ const UI_DATE_LOCALE = (() => {
   try { saved = JSON.parse(localStorage.getItem(UI_REGION_KEY) || 'null') } catch { /* 저장소를 못 쓰는 환경 */ }
   return uiLatn(saved && uiLocaleBase(saved) === UI_LANG && uiLocaleOk(saved) ? saved : UI_REGION_AUTO)
 })()
+/** 숫자만 쓴 날짜를 일 · 달 차례로 읽는 화면(25.12.2026 · 25/12/2026) */
+const UI_DAY_FIRST = ['de', 'pt', 'ro'].includes(UI_LANG)
+/** 찾기용 글자: 소문자로, 라틴 글자의 악센트는 뗀다(Überschrift → uberschrift, equação → equacao). 한글 · 가나는 다시 모아(NFC) 그대로 둔다 */
+const uiFold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()
 document.documentElement.lang = UI_LANG
 document.documentElement.dir = UI_RTL ? 'rtl' : 'ltr'
 
@@ -103,6 +111,22 @@ const fmtMD = (m, d) => (UI_LANG === 'ko' ? `${m}월 ${d}일` : uiFmt({ month: '
 const fmtYMD = (y, m, d) => (UI_LANG === 'ko' ? `${y}년 ${m}월 ${d}일` : uiFmt({ year: 'numeric', month: 'short', day: 'numeric' }, y, m, d)) // i18n-ignore
 /** 12월 · Dec (짧은 달 이름) */
 const fmtMonth = (m) => (UI_LANG === 'ko' ? `${m}월` : uiFmt({ month: 'short' }, 2000, m)) // i18n-ignore
+/** 라틴 글자 달 이름 → 1~12(못 찾거나 둘 이상이면 0). 영어 · 독일어 · 포르투갈어 · 스페인어 · 프랑스어 · 루마니아어와 날짜 지역의 긴 이름 · 짧은 이름.
+ *  앞 세 글자 이상이면 되고 악센트 · 끝 마침표는 무시한다: 'Dec' · 'Dez.' · 'dezembro' · 'März' · 'Jän.'. 화면에 보인 날짜를 다시 읽을 때 쓴다. */
+let uiMonthMap = null
+function uiMonthsOf(w) {
+  if (!uiMonthMap) {
+    uiMonthMap = new Map()
+    for (const loc of [UI_DATE_LOCALE, 'en', 'de', 'pt', 'es', 'fr', 'ro']) for (const month of ['long', 'short']) for (let i = 0; i < 12; i++) {
+      const n = uiFold(new Intl.DateTimeFormat(loc, { month }).format(new Date(2000, i, 1, 12))).replace(/\.$/, '')
+      if (/^[a-z]{3,}$/.test(n) && !uiMonthMap.has(n)) uiMonthMap.set(n, i + 1)
+    }
+  }
+  w = uiFold(w).replace(/\.$/, '')
+  if (uiMonthMap.has(w)) return [uiMonthMap.get(w)]
+  return w ? [...new Set([...uiMonthMap].filter(([n]) => n.startsWith(w)).map(([, i]) => i))] : []
+}
+const monthOfName = (w) => { const m = str(w).replace(/\.$/, '').length >= 3 ? uiMonthsOf(w) : []; return m.length === 1 ? m[0] : 0 }
 /** 2026년 · 2026 · 2026年 */
 const fmtYear = (y) => (UI_LANG === 'ko' ? `${y}년` : UI_LANG === 'zh' || UI_LANG === 'ja' ? `${y}年` : String(y)) // i18n-ignore
 /** 오후 3:00 · 3:00 PM · 下午3:00 · 午後3:00 */
@@ -119,6 +143,9 @@ const UI_DOW = {
   en: { short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], long: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] },
   es: { short: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], long: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] },
   fr: { short: ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], long: ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'] },
+  de: { short: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], long: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'] },
+  pt: { short: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], long: ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'] },
+  ro: { short: ['Dum', 'Lun', 'Mar', 'Mie', 'Joi', 'Vin', 'Sâm'], long: ['Duminică', 'Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă'] },
   zh: { short: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], long: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'] },
   ja: { short: ['日', '月', '火', '水', '木', '金', '土'], long: ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'] },
   ar: { short: ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'], long: ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] },
@@ -182,7 +209,7 @@ function demoLocalize(text, doc) {
   return out
 }
 
-// ---- 언어 바꾸기: 설정 창 › 환경설정 › 언어 ----
+// ---- 언어 바꾸기: 설정 창 › 일반 › 언어 ----
 /** 고른 언어를 기억하고(null = 브라우저 설정 따르기) 저장을 마친 뒤 다시 연다. */
 async function setUiLang(lang) {
   const next = lang && UI_LANGS[lang] ? lang : null
@@ -206,7 +233,7 @@ async function uiSettingReload(key, next) {
   location.reload()
 }
 
-// ---- 지역 형식: 설정 창 › 환경설정 › 날짜 형식 ----
+// ---- 지역 형식: 설정 창 › 일반 › 날짜 형식 ----
 const UI_SAMPLE_DAY = new Date(2026, 11, 15, 15, 5)
 /** 이 지역의 날짜 · 시각 보기: 15/12/2026 · 3:05 pm */
 const uiRegionSample = (loc) => { try { loc = uiLatn(loc); return UI_SAMPLE_DAY.toLocaleDateString(loc) + ' · ' + UI_SAMPLE_DAY.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }) } catch { return '' } }
@@ -227,7 +254,7 @@ function uiRegionChoices() {
   return list
 }
 
-// ---- 주 시작 요일: 설정 창 › 환경설정 › 주 시작 요일 (이슈 #31) ----
+// ---- 주 시작 요일: 설정 창 › 일반 › 주 시작 요일 (이슈 #31) ----
 // 노션처럼 사람(이 브라우저)의 설정이다. 캘린더 보기 · 날짜 고르기 · 날짜 멘션의 달력과 타임라인의 "주" 눈금이 따르고,
 // 보기를 새로 "주"로 묶을 때(그룹 · 차트 X축)의 기본값이 된다. 묶은 보기는 시작 요일을 보기에 저장한다(groupCfg.weekStart · chart.weekStart)
 // — 그룹 키(접기 · 숨기기)가 문서에 남으므로 보는 사람마다 달라지면 안 된다. 값은 노션처럼 0(일요일) · 1(월요일)만.

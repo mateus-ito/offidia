@@ -180,17 +180,17 @@ function davHandle(target, initial) {
 }
 
 const davAddressKey = () => 'offidia:dav-address:' + (cloudHome || S.doc.docId)
-// 주소로 이은 곳의 기록 { url, mirror?, ahead? }: 이 HTML 파일에도 함께 저장하는지 · 이 파일이 서버보다 앞서 있는지(cloud-mirror.js).
+// 주소로 이은 곳의 기록 { url, mirror?, ahead?, fp? }: 이 HTML 파일에도 함께 저장하는지 · 이 파일이 서버보다 앞서 있는지 · 이 파일의 지문(cloud-mirror.js).
 // 클라우드의 cloud-link와 같은 자리(부팅 때 문서의 docId)에 둔다. 주소는 물음표 뒤(토큰이 들 수 있다)를 빼고 견준다
 const davLinkKey = () => 'offidia:dav-link:' + (cloudHome || S.doc.docId)
 const davLinkUrl = (href) => { try { const u = new URL(href); return u.origin + u.pathname } catch { return '' } }
 function davLink(hd = F.handle) {
-  const l = lsGet(davLinkKey(), null), url = hd && hd.davTarget ? davLinkUrl(hd.davTarget) : ''
+  const l = linkRead(davLinkKey()), url = hd && hd.davTarget ? davLinkUrl(hd.davTarget) : ''
   return url && isObj(l) && l.url === url ? l : null
 }
 /** 주소로 이었다: 같은 주소의 기록은 그대로 두고(함께 저장 설정), 다른 주소면 새로 쓴다 */
 function davLinkSet(hd) {
-  if (!davLink(hd)) lsSet(davLinkKey(), { url: davLinkUrl(hd.davTarget) })
+  if (!davLink(hd)) linkWrite(davLinkKey(), { url: davLinkUrl(hd.davTarget) })
 }
 
 function davAddressPane() {

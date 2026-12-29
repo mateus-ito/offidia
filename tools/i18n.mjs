@@ -141,7 +141,8 @@ function scanFile(name, src) {
       const t = toks[k]
       if (t.type === 'ident' && (t.v === 'tt' || t.v === 'ttParts') && toks[k + 1] && toks[k + 1].v === '(') {
         const prev = toks[k - 1]
-        if (prev && (prev.v === '.' || (prev.type === 'ident' && prev.v === 'function'))) continue
+        const viaRenderer = prev && prev.v === '.' && toks[k - 2] && toks[k - 2].v === 'renderer' // mobile/viewer.js 의 renderer.tt()
+        if (prev && ((prev.v === '.' && !viaRenderer) || (prev.type === 'ident' && prev.v === 'function'))) continue
         const a = toks[k + 2]
         const where = `${name}:${lineOf(src, t.s)}`
         if (ignored(t.s)) continue // 받은 원문을 넘기는 감싸개(ttParts 안의 tt 등)
@@ -310,6 +311,14 @@ export function i18nReport(srcDir) {
     for (const c of r.calls) { if (!keys.has(c.key)) keys.set(c.key, []); keys.get(c.key).push(`${f}:${c.line}`) }
     for (const l of r.loose) loose.push({ file: f, ...l })
   }
+  // mobile/viewer.js(Android 앱)도 앱 사전을 쓴다. src/js 의 파일과 똑같이 본다: 부른 원문(tt · renderer.tt)과 감싸지 않은 한글
+  const mobileViewer = path.join(path.dirname(srcDir), 'mobile', 'viewer.js')
+  if (fs.existsSync(mobileViewer)) {
+    const r = scanFile('mobile/viewer.js', fs.readFileSync(mobileViewer, 'utf8'))
+    errors.push(...r.errors)
+    for (const c of r.calls) { if (!keys.has(c.key)) keys.set(c.key, []); keys.get(c.key).push(`mobile/viewer.js:${c.line}`) }
+    for (const l of r.loose) loose.push({ file: 'mobile/viewer.js', ...l })
+  }
   const catalogs = loadCatalogs(jsDir)
   const langs = {}
   for (const [lang, cat] of Object.entries(catalogs)) {
@@ -335,9 +344,9 @@ export function i18nReport(srcDir) {
 }
 
 // ---- 사전 파일 다시 쓰기 ----
-const q = (s) => (String(s).includes("'") && !/["\\\n\r\t\u2028\u2029]/.test(s) ? JSON.stringify(String(s)) : qs(s))
+export const q = (s) => (String(s).includes("'") && !/["\\\n\r\t\u2028\u2029]/.test(s) ? JSON.stringify(String(s)) : qs(s))
 const qs = (s) => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + "'"
-const val = (v) => (v == null ? 'null' : typeof v === 'string' ? q(v) : '{ ' + Object.entries(v).map(([k, s]) => `${k}: ${q(s)}`).join(', ') + ' }')
+export const val = (v) => (v == null ? 'null' : typeof v === 'string' ? q(v) : '{ ' + Object.entries(v).map(([k, s]) => `${k}: ${q(s)}`).join(', ') + ' }')
 function writeCatalog(lang, cat, keys) {
   const head = cat.text.slice(0, cat.text.indexOf(`I18N.${lang} = {`))
   let body = '', file = ''

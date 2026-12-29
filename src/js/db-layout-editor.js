@@ -213,6 +213,7 @@ function layInsert(zone, index, last = false) {
 }
 function layItemMod(dbp, row, it, zone) {
   if (it === LAY_GROUP) return layMod(LAY_GROUP, tt('속성 그룹'), laySafe(() => layGroupPrev(dbp, row)), { zone })
+  if (layIsPlg(it)) { const m = (LAY.draft.mods || {})[it]; return m ? layMod(it, plgModName(m).name, plgModPreview(m), { zone }) : null }
   const p = propById(dbp, it)
   return p ? layMod(it, p.name || tt('제목 없음'), laySafe(() => renderRowMod(row, dbp, p, false)), { zone }) : null
 }
@@ -292,11 +293,11 @@ function laySelect(key, box) {
   if (key === 'head') return openPop(at, layHeadPop, { focus: '.lay-q', cls: 'lay-pop', onClose })
   if (key === LAY_GROUP) return openPop(at, layGroupPop, { focus: LAY.secEdit ? '.lay-sec-name' : '.lay-q', cls: 'lay-pop', onClose })
   if (key === 'discuss' || key === 'content') { closePop(); return openMenu(at.getBoundingClientRect(), layBottomItems(key), { onClose, minWidth: 220 }) }
-  return openPop(at, () => layPropPop(key), { cls: 'lay-pop', onClose })
+  return openPop(at, () => (layIsPlg(key) ? layPlgPop(key) : layPropPop(key)), { cls: 'lay-pop', onClose })
 }
 /** 검색 칸(목록만 다시 그린다 — 한글 조합이 끊기지 않게) */
 function laySearch(paint, placeholder = tt('속성 검색…')) {
-  const q = h('input', { type: 'text', class: 'lay-q', placeholder, spellcheck: 'false' })
+  const q = h('input', { type: 'text', class: 'lay-q', placeholder, 'aria-label': placeholder, autocomplete: 'off', spellcheck: 'false' })
   q.addEventListener('input', () => paint(q.value.trim().toLowerCase()))
   return q
 }
@@ -420,6 +421,20 @@ function layPropPop(id) {
     }),
     layAct(tt('🗑 레이아웃에서 제거'), () => { layDo((x) => layModRemove(x, id, ((x.sections || [])[0] || {}).id || '')); closePop() }, false, 'danger'))
 }
+/** 커스텀 블록 모듈: 데이터 연결 · 위/아래 · 패널/페이지 · 제거 */
+function layPlgPop(key) {
+  const L = LAY && LAY.draft, m = L && (L.mods || {})[key]
+  if (!m) return null
+  const inSide = (L.side || []).includes(key), list = inSide ? L.side : L.page || [LAY_GROUP], i = list.indexOf(key), n = plgModName(m)
+  return h('div', { class: 'lay-popbox' },
+    h('div', { class: 'lay-pop-hd' }, uiIcon(n.icon), h('b', null, n.name)),
+    plgDeclAt(m, false) ? layAct(tt('데이터 연결…'), () => { const dbId = LAY.dbId; closePop(); void plgOpenLink({ mod: { dbId, key } }) }) : null,
+    h('div', { class: 'lay-sep' }),
+    layAct(tt('↑ 위로 이동'), () => layDo((x) => layModShift(x, key, -1)), i <= 0),
+    layAct(tt('↓ 아래로 이동'), () => layDo((x) => layModShift(x, key, 1)), i >= list.length - 1),
+    layAct(inSide ? tt('← 페이지로 옮기기') : tt('→ 패널로 옮기기'), () => layDo((x) => layModMove(x, key, inSide ? 'page' : 'side', Infinity))),
+    layAct(tt('🗑 레이아웃에서 제거'), () => { layDo((x) => layModRemove(x, key)); closePop() }, false, 'danger'))
+}
 /** 페이지 토론 · 콘텐츠 모듈의 메뉴: 둘 사이에서만 순서를 바꾼다 */
 function layBottomItems(key) {
   const first = (LAY.draft.bottom === 'content' ? 'content' : 'discuss') === key, both = LAY.draft.discuss !== false
@@ -440,7 +455,7 @@ function layAddPop(anchor, zone, index) {
     const paint = (q = '') => {
       const mods = layModProps(LAY.draft)
       const props = dbp.db.props.filter((p) => p.type !== 'title' && !mods.has(p.id) && layMatch(p, q))
-      const types = Object.entries(DB_TYPES).filter(([t, def]) => t !== 'title' && (!q || def.label.toLowerCase().includes(q)))
+      const types = Object.entries(DB_TYPES).filter(([t, def]) => t !== 'title' && (!q || def.label.toLowerCase().includes(q))), plgs = plgModChoices(q)
       lists.replaceChildren(
         h('div', { class: 'lay-sec' }, tt('기존 속성 사용')),
         h('div', { class: 'lay-list' }, props.map((p) => h('button', { type: 'button', class: 'lay-row lay-pick', dataset: { pid: p.id }, onmousedown: (e) => e.preventDefault(), onclick: () => add(p.id) },
@@ -448,7 +463,9 @@ function layAddPop(anchor, zone, index) {
         props.length ? null : h('div', { class: 'lay-empty faint' }, tt('결과 없음'))),
         h('div', { class: 'lay-sec' }, tt('새 속성 생성')),
         h('div', { class: 'lay-types' }, types.map(([t, def]) => h('button', { type: 'button', class: 'lay-type', dataset: { type: t }, onmousedown: (e) => e.preventDefault(),
-          onclick: () => { closePop(); const id = layNewProp(t); layDo((x) => layModAdd(x, id, zone, index)); layAfterNew(id) } }, typeIcon(t), h('span', null, def.label)))))
+          onclick: () => { closePop(); const id = layNewProp(t); layDo((x) => layModAdd(x, id, zone, index)); layAfterNew(id) } }, typeIcon(t), h('span', null, def.label)))),
+        ...(plgs.length ? [h('div', { class: 'lay-sec' }, tt('커스텀 블록')), h('div', { class: 'lay-list' }, plgs.map((c) => h('button', { type: 'button', class: 'lay-row lay-pick', dataset: { plg: c.plugin + ':' + c.kind }, onmousedown: (e) => e.preventDefault(),
+          onclick: () => { closePop(); layDo((x) => plgModAdd(x, c, zone, index)) } }, h('span', { class: 'pi' }, uiIcon(c.icon)), h('span', { class: 'pn' }, c.name))))] : []))
     }
     const q = laySearch((v) => paint(v), tt('속성 검색 또는 유형…'))
     paint()

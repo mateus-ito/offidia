@@ -35,6 +35,7 @@ function clonePageTree(pages, rootId, rootAs = null) {
     if (c.type === 'database') { c.db = ref(c.db); if (Array.isArray(c.views)) for (const v of c.views) { if (isObj(v) && v.db) v.db = ref(v.db); if (isObj(v) && Array.isArray(v.subOpen)) v.subOpen = v.subOpen.map(ref) } } // 링크된 보기의 하위 항목 펼침 상태
     if (c.type === 'synced') { if (!smap.has(c.sync)) smap.set(c.sync, 's-' + uid('b')); c.sync = smap.get(c.sync) }
     if (c.type === 'button' && Array.isArray(c.actions)) c.actions = btnRemapSteps(c.actions, ref, (u) => mapBlockHtml(u, fix)) // 단계가 가리키는 페이지 · DB · 관계형 값 · 템플릿 블록
+    if (c.type === 'plugin' && c.bind) Object.assign(c, plgNodeMapped(c, ref)) // 커스텀 블록의 데이터 연결
     return mapBlockHtml(c, fix) // 글 · 캡션 · 표의 칸(이미 깊은 사본이라 제자리에서 고친다)
   }
   const now = nowIso()
@@ -49,6 +50,7 @@ function clonePageTree(pages, rootId, rootAs = null) {
     // 관계형: 함께 복제된 DB끼리는 사본끼리 잇고, 묶음 밖의 DB와는 한쪽 방향으로 남긴다(밖의 짝 속성은 사본을 모른다)
     if (isObj(c.db) && Array.isArray(c.db.props)) for (const x of c.db.props) if (x.type === 'relation') { if (pmap.has(x.db)) x.db = pmap.get(x.db); else delete x.pair }
     if (isObj(c.db)) c.db.props = btnRemapProps(c.db.props, ref) // 버튼 단계: 함께 찍어 낸 DB · 페이지는 사본으로
+    if (isObj(c.db) && Array.isArray(c.db.views)) c.db.views = c.db.views.map((v) => plgNodeMapped(v, ref)) // 커스텀 보기의 데이터 연결
     if (isObj(c.db) && isObj(c.db.layout)) c.db.layout = rowLayoutRemapped(c.db.layout, ref) // 레이아웃 탭: 함께 찍어 낸 DB는 사본으로
     if (isObj(c.props)) for (const [k, v] of Object.entries(c.props)) c.props[k] = Array.isArray(v) ? v.map(ref) : ref(v)
     c.blocks = (c.blocks || []).map(block)

@@ -1426,6 +1426,7 @@ function notionViewOf(C, nd, nv) {
       if (type === 'table' && Number.isFinite(x.width)) v.widths[p.id] = Math.round(x.width)
     }
     v.hidden = nd.props.filter((p) => p.type !== 'title' && !shown.has(p.id) && (type !== 'table' || seen.has(p.id))).map((p) => p.id)
+    if (type === 'list') order.sort((a, b) => (b === 'title') - (a === 'title')) // 노션 목록은 순서와 상관없이 제목이 맨 앞
     if (order.length > 1) v.order = order
   }
   const grp = (g) => {

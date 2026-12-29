@@ -66,7 +66,7 @@ function chartData(dbp, rows, c) {
   let seq = 0
   for (const row of rows) {
     let n = 1
-    if (yp) { const raw = propVal(row, yp); n = typeof raw === 'number' ? raw : parseNum(valText(row, yp)); if (n == null || !Number.isFinite(n)) continue }
+    if (yp) { const raw = propVal(row, yp); n = typeof raw === 'number' ? raw : parseNum(valText(row, yp), yp.format); if (n == null || !Number.isFinite(n)) continue }
     let xs = chartKeys(row, xp, c.xUnit, !!c.byGroup, c.weekStart)
     if (!xs.length) { if (c.omitEmpty) continue; xs = [{ k: '', label: tt('{prop} 없음', { prop: xp.name }), ord: null, empty: true }] }
     let ss = gp ? chartKeys(row, gp, c.xUnit, !!c.byGroup, c.weekStart) : [{ k: '', label: yLabel, ord: 0 }]

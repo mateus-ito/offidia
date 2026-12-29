@@ -45,10 +45,12 @@ function popInit() {
  *  팝업 안의 항목으로 같은 자리에 다시 열면(켜고 끄는 항목 뒤 메뉴 다시 열기 등) 앞의 것을 잇는다. */
 function popOpened(el, rect) {
   const i = POP_OPENED.findIndex((o) => o.el === el)
-  if (i >= 0) POP_OPENED.splice(i, 1)
+  const was = i >= 0 ? POP_OPENED.splice(i, 1)[0] : null
   const r = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height }
   const e = popEnd
-  if (!e || !(r.width || r.height)) return
+  if (!(r.width || r.height)) return
+  if (was && !(e && popIn(r, e.x, e.y))) { POP_OPENED.push({ el, rect: r, layer: was.layer }); return } // 화면 키보드 등으로 자리만 다시 잡았다
+  if (!e) return
   let layer = e.layer
   if (!popIn(r, e.x, e.y)) { const prev = POP_OPENED.find((o) => !o.el.isConnected && popSame(o.rect, r)); if (!prev) return; layer = prev.layer }
   POP_OPENED.push({ el, rect: r, layer })
@@ -62,30 +64,39 @@ function popRepress(rect) {
 }
 
 function placePopup(el, rect) {
-  el.style.left = '-9999px'; el.style.top = '0px'
-  document.body.append(el)
+  el.style.left = '-9999px'; el.style.top = '0px'; el.style.bottom = ''; el.style.maxHeight = ''
+  mountFloat(el)
+  const v = viewBox()
+  const maxH = Math.max(80, v.height - 16)
+  if (el.offsetHeight > maxH) el.style.maxHeight = maxH + 'px'
   const w = el.offsetWidth, ht = el.offsetHeight
   const x = popX(rect, w) // 화면 방향의 시작 쪽 가장자리에 맞춘다(text-dir.js)
   let y = rect.bottom + 6
-  if (y + ht > innerHeight - 8) y = Math.max(8, rect.top - ht - 6)
+  if (y + ht > v.bottom - 8) y = Math.max(v.top + 8, rect.top - ht - 6)
+  if (y + ht > v.bottom - 8) y = Math.max(v.top + 8, v.bottom - 8 - Math.min(ht, maxH))
+  if (y < v.top + 8) y = v.top + 8
   el.style.left = x + 'px'; el.style.top = y + 'px'
   moOrigin(el, rect) // 연 자리에서 펼쳐지게
   popOpened(el, rect)
+  if (menu && menu.el === el) menu.rect = snapRect(rect)
+  clampFloat(el)
 }
-/** 여는 단추를 다시 눌러 닫은 것이면 null(메뉴를 열지 않는다) */
-function openMenu(rect, items, { onClose, keyboard = false, cls = '', minWidth = 0 } = {}) {
+/** 여는 단추를 다시 눌러 닫은 것이면 null(메뉴를 열지 않는다). head: 목록 위에 붙어 있는 칸(검색) — 다시 채워도 남는다 */
+function openMenu(rect, items, { onClose, keyboard = false, cls = '', minWidth = 0, head = null } = {}) {
   if (popRepress(rect)) { closeMenu(); return null }
   closeMenu()
-  menu = { el: h('div', { class: 'menu' + (cls ? ' ' + cls : ''), role: 'menu' }), items: [], active: 0, onClose, keyboard }
+  menu = { el: h('div', { class: 'menu' + (cls ? ' ' + cls : ''), role: 'menu' }), items: [], active: 0, onClose, keyboard, head }
+  if (head) { menu.el.classList.add('has-head'); menu.el.append(head) }
   if (minWidth) menu.el.style.minWidth = Math.round(minWidth) + 'px'
   fillMenu(items)
+  menu.rect = snapRect(rect)
   placePopup(menu.el, rect)
   return menu
 }
 function fillMenu(items) {
   const m = menu
   if (m.items.length) m.el.classList.remove('mo-in') // 걸러 다시 채우면 차례 등장 없이 바로
-  m.el.textContent = ''
+  while (m.el.lastChild && m.el.lastChild !== m.head) m.el.lastChild.remove() // 검색 칸은 떼지 않는다(포커스 · 한글 조합이 끊기지 않게)
   m.items = []
   for (const it of items) {
     if (it.section) { m.el.append(h('div', { class: 'sec' }, it.section)); continue }

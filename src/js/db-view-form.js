@@ -112,7 +112,7 @@ function formValue(p, draft) {
   if (p.type === 'files' && Array.isArray(draft)) return { v: normFiles(draft) }
   if (p.type === 'date' && dateRange(draft) && dateRange(draft).end) return { v: normDateVal(draft) }
   const raw = String(draft).trim(), kind = opKind(p)
-  if (kind === 'number') { const n = /^[-+]?[\d,.\s₩$%]+$/.test(raw) ? parseNum(raw) : null; return n == null ? { err: tt('숫자를 입력하세요') } : { v: n } }
+  if (kind === 'number') { const n = /^[-+]?[\d,.\s₩$%]+$/.test(raw) ? parseNum(raw, p.format) : null; return n == null ? { err: tt('숫자를 입력하세요') } : { v: n } }
   if (kind === 'date') { const d = parseDateLoose(raw); return d ? { v: d } : { err: tt('날짜를 입력하세요') } }
   if (p.type === 'email' && !/^[^@\s]+@[^@\s]+$/.test(raw)) return { err: tt('이메일 주소를 확인하세요') }
   if (p.type === 'title') return { v: raw }

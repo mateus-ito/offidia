@@ -85,10 +85,11 @@ function updateFmt() {
       (btn) => openMenu(btn.getBoundingClientRect(), colorItems(applyInlineColor), { keyboard: true })),
   ].filter(Boolean))
   const w = fmtEl.offsetWidth, ht = fmtEl.offsetHeight
+  const v = viewBox()
   let y = rect.top - ht - 8
-  if (y < 8) y = rect.bottom + 8
-  fmtEl.style.left = Math.max(8, Math.min(rect.left + rect.width / 2 - w / 2, innerWidth - w - 8)) + 'px'
-  fmtEl.style.top = y + 'px'
+  if (y < v.top + 8) y = rect.bottom + 8
+  fmtEl.style.left = Math.max(v.left + 8, Math.min(rect.left + rect.width / 2 - w / 2, v.right - w - 8)) + 'px'
+  fmtEl.style.top = y + 'px' // 위아래로는 화면 안에 가두지 않는다: 고른 글이 스크롤로 사라지면 함께 사라진다
 }
 function startLink() {
   const el = selectionEditable(), sel = getSelection()
@@ -122,6 +123,7 @@ function startLink() {
     else if (e.key === 'Escape') { e.preventDefault(); fmtLink = null; back(); updateFmt() }
   })
   fmtEl.replaceChildren(input, h('button', { onmousedown: (e) => { e.preventDefault(); apply() } }, tt('적용')), list)
+  clampFloat(fmtEl)
   input.focus()
 }
 

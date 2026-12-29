@@ -1,7 +1,7 @@
 // ---- 라이브러리 ---------------------------------------------------------------------------------
 // 노션의 라이브러리처럼 사이드바 구획(즐겨찾기 · 최근 · 페이지)의 전체 목록을 한곳에서 본다. 사이드바의 "라이브러리" 단추,
 // 구획 머리의 ↗, 표시 개수를 넘은 구획의 "더 보기"로 연다. 탭마다 제목으로 찾고 정렬을 바꾸며(기본 · 최근 수정 · 이름),
-// 사이드바에서 숨긴 구획은 여기서 다시 추가한다. 편집 모드에서는 별로 즐겨찾기를 켜고 끈다.
+// 사이드바에서 숨긴 구획은 여기서 다시 추가한다. 별로 즐겨찾기를 켜고 끈다(보기 모드에서는 편집 모드에서 바꿀 수 있다고 알린다).
 const LIB = { last: 'pages' }
 const LIB_MAX = 500 // 한 번에 그리는 줄 수(넘으면 검색으로 좁히게 알린다)
 const libDay = (t) => {
@@ -47,7 +47,6 @@ function openLibrary(sec, focusId) {
     note.hidden = shown.length === all.length
     note.textContent = note.hidden ? '' : tt('{n}개 중 {shown}개만 보입니다. 검색으로 좁혀 보세요.', { n: all.length, shown: shown.length })
     st.active = Math.max(0, Math.min(st.active, shown.length - 1))
-    const edit = S.mode === 'edit'
     rows = shown.map((p) => {
       const path = ancestors(p).map(titleOf).join(' / ') || tt('최상위')
       const fav = isFav(p)
@@ -55,7 +54,8 @@ function openLibrary(sec, focusId) {
         onmousemove: (e) => { const i = rows.indexOf(e.currentTarget); if (i >= 0 && i !== st.active) { st.active = i; mark() } } },
       h('span', { class: 'ic' }, pageIcon(p)),
       h('span', { class: 'main' }, h('b', null, ...markTerms(titleOf(p), terms)), h('small', null, [path, libDay(pageStamp(p))].filter(Boolean).join(' · '))),
-      edit && h('button', { type: 'button', class: 'lib-star' + (fav ? ' on' : ''), title: fav ? tt('즐겨찾기에서 제거') : tt('즐겨찾기에 추가'),
+      h('button', { type: 'button', class: 'lib-star' + (fav ? ' on' : ''), title: fav ? tt('즐겨찾기에서 제거') : tt('즐겨찾기에 추가'),
+        'aria-label': fav ? tt('즐겨찾기에서 제거') : tt('즐겨찾기에 추가'),
         onclick: (e) => { e.stopPropagation(); toggleFav(p.id); paint() } }, svgIcon('star')))
     })
     list.replaceChildren(...(rows.length ? rows : [h('div', { class: 'xp-empty' }, terms.length ? tt('결과 없음')

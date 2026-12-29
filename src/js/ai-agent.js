@@ -127,6 +127,7 @@ function aiJsonBlocks(list, ctx) {
     const base = newBlock(type)
     if (type === 'synced' && raw.sync) delete base.orig // sync를 주면 그 묶음의 사본(내용은 원본에서 온다), 없으면 새 원본
     if (type === 'button') aiButtonBlockSteps(raw, `blocks[${i}]`)
+    if (type === 'plugin') plgAiBlock(raw, `blocks[${i}]`) // 커스텀 블록(plugins-ai.js)
     const nb = normalizeBlock({ ...base, ...raw, type }, uid('b'))
     aiBlockRefs(nb, `blocks[${i}]`)
     return nb
@@ -208,6 +209,7 @@ const AI_BLOCKS_DOC = 'Blocks as JSON, for what Markdown cannot express. A page 
   + 'transclude {page: PAGE_ID, block?: BLOCK_ID} (shows that page, or that block with its children — a heading shows its whole section — read-only, always up to date); '
   + 'button {label, icon?, actions: [step…]} — steps run in order when clicked: {type: "insert", where: "below"|"above", blocks: [...]} | {type: "newpage", title, parent?, open?} | '
   + 'or a database step written like the steps of a database button_action (create_database): add (a page with property values), edit (target "database" + where: pages of a database; "this" only on a database row page), open (target page|created|url), confirm, icon. '
+  + 'plugin {plugin, kind, data?, bind?} is an installed custom block: call custom_block_guide first. '
   + 'Remote images and media must be links the user gave in this chat or that already appear in the notes.'
 /** 다른 도구에서는 insert_blocks의 설명을 가리킨다(같은 긴 설명을 요청마다 여러 번 보내지 않게) */
 const AI_CONTENT_REF = {
@@ -427,6 +429,7 @@ const AI_TOOLS = [
         }
         for (const [key, v] of Object.entries(set)) { if (v === null) delete next[key]; else next[key] = v }
         if (type === 'button' && 'actions' in set) aiButtonBlockSteps(next, `changes[${k}]`, btnBlockDb(p))
+        if (type === 'plugin' && ['plugin', 'kind', 'bind'].some((x) => x in set)) { if (!('bind' in set)) delete next.bind; plgAiBlock(next, `changes[${k}]`) }
         const nb = normalizeBlock(next, cur.id)
         aiBlockRefs(nb, `changes[${k}]`, 'views' in set || 'actions' in set)
         aiTame([nb], ctx)
@@ -748,6 +751,8 @@ const aiResultText = (r) => { const s = JSON.stringify(r); return s.length > AI_
 async function aiExecTool(call, { chat, perm, ask, signal = null }) {
   const name = str(call && call.function && call.function.name), def = aiAgentToolDef(name)
   const fail = (msg) => ({ status: 'error', result: { ok: false, error: msg }, summary: tt('{tool} 실패', { tool: def ? def.label : name || tt('도구') }), detail: msg })
+  const oc = aiOcAsked(call && call.id) // OpenCode에 설정한 MCP 서버의 도구: OpenCode가 실행한다(ai-opencode.js)
+  if (oc) return aiOcExec(oc, { chat, perm, ask })
   if (!def) return fail(`Unknown tool ${JSON.stringify(name)}.`)
   let args = {}
   const raw = str(call.function.arguments).trim()

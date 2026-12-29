@@ -1,7 +1,7 @@
 /* 필터 묶음 · 그룹 · 계산 */
 .db-chip.grp{display:inline-flex;align-items:center;gap:5px;background:var(--sel);border-color:transparent}
 .db-chip.grp svg{width:12px;height:12px}
-.dbpop.fwide{width:min(736px,calc(100vw - 16px));min-width:0;max-width:none}
+.dbpop.fwide{width:min(820px,calc(100vw - 16px));min-width:0;max-width:none}
 .dbpop .flist{display:flex;flex-direction:column}
 .dbpop .fnode{display:flex;align-items:flex-start;gap:6px;padding:4px 0}
 .dbpop .fj{flex:none;width:78px;color:var(--muted);font-size:13px;line-height:30px;text-align:end}

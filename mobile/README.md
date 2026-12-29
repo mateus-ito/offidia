@@ -18,6 +18,12 @@ android run --apks=app/build/outputs/apk/debug/app-debug.apk --activity=tc.wo.li
 
 The debug build accepts unauthenticated HTTP on `127.0.0.1` for an emulator fixture forwarded with `adb reverse`. Use HTTPS for a real WebDAV connection.
 
+## Reminder notifications
+
+Date reminders arrive as Android notifications, also while the app is closed. There is no server: `viewer.js` hands the reminders of every document on the device to `OffidiaReminders.java`, and `ReminderReceiver.java` stores them, keeps an alarm for the earliest one, and sets the alarms again after a reboot, an app update, or a clock or time zone change. Tapping a notification opens its document, page, and block. Confirming a reminder in the app removes its notification.
+
+The app asks for the notification permission the first time you set a reminder in it. **Settings → General → Notifications** turns the notifications on or off. By default the alarms are inexact and can be some minutes late. Allow **Alarms & reminders** there to get them on time. A document you only opened through Dropbox or Google Drive, without a copy on the device, has no notifications.
+
 ## Versions and updates
 
 `build.mjs` writes `www/version.json`, and `android/app/build.gradle` reads it: `versionName` is the bundled editor's version (`1.4.<revision count>`) and `versionCode` is the revision count, so each commit raises both.

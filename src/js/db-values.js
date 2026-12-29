@@ -70,14 +70,39 @@ function fmtNumber(v, f) {
     default: return String(n)
   }
 }
-function parseNum(s) { const n = parseFloat(String(s).replace(/[,₩$%\s]/g, '')); return Number.isFinite(n) ? n : null }
-/** 여러 모양의 날짜 글자 → 'YYYY-MM-DD'. 못 읽으면 ''. (2026-12-11, 2026.12.11, 2026년 12월 11일, December 11, 2026) */
+/** 기계가 쓴 숫자 글자(수식 toNumber · AI 도구) → 숫자. 쉼표는 늘 자릿수 구분이다: 문서의 계산 결과가 보는 사람의 화면 언어에 따라 달라지면 안 된다 */
+function parseNumPlain(s) { const n = parseFloat(String(s).replace(/[,₩$%\s]/g, '')); return Number.isFinite(n) ? n : null }
+/** 사람이 치거나 화면에서 복사한 숫자 글자 → 숫자. 소수점이 쉼표인 화면 언어(UI_NUM_DEC)에서는
+ *  1.234,5 → 1234.5 · 12,5 → 12.5 · 1.234.567 → 1234567 · 1,234.50(달러) → 1234.5.
+ *  점 하나에 세 자리(1.234)는 자릿수를 나눠 보이는 형식(format)의 칸에서만 1234로, 아니면 1.234로 읽는다. */
+function parseNum(s, format) {
+  let t = String(s).replace(/[₩$%\s]/g, '')
+  if (UI_NUM_DEC !== ',') return parseNumPlain(t)
+  const c = t.lastIndexOf(','), d = t.lastIndexOf('.')
+  if (c > d) t = d < 0 && t.indexOf(',') !== c ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.')
+  else if (c < 0 && (t.indexOf('.') !== d || (['comma', 'percent', 'won'].includes(format) && /^[-+]?\d{1,3}\.\d{3}$/.test(t)))) t = t.replace(/\./g, '')
+  return parseNumPlain(t)
+}
+/** 연 · 월 · 일(· 시 · 분) → 'YYYY-MM-DD[THH:MM]'. 없는 날(2월 30일)이면 '' */
+function ymdhm(y, mo, d, hh, mm) {
+  const t = new Date(+y, +mo - 1, +d)
+  if (t.getFullYear() !== +y || t.getMonth() !== +mo - 1 || t.getDate() !== +d || +(hh || 0) > 23 || +(mm || 0) > 59) return ''
+  return `${y}-${pad2(mo)}-${pad2(d)}` + (hh ? `T${pad2(hh)}:${mm}` : '')
+}
+/** 여러 모양의 날짜 글자 → 'YYYY-MM-DD'(시각이 붙어 있으면 'YYYY-MM-DDTHH:MM'). 못 읽으면 ''.
+ *  (2026-12-11, 2026.12.11, 2026년 12월 11일, December 11, 2026, 11. Dez. 2026 15:00, 11 de dez. de 2026, 독일어 · 포르투갈어 · 루마니아어 화면의 11.12.2026 · 11/12/2026) */
 function parseDateLoose(s) {
   s = str(s).trim()
   let m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?/)
   if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}` + (m[4] ? `T${pad2(m[4])}:${m[5]}` : '')
   m = s.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/)
   if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`
+  // 일이 앞인 달 이름 날짜 · 일/달/해: 화면에 보인 날짜(fmtDate)를 다시 읽는다
+  const t = uiFold(s).replace(/,/g, ' ').replace(/\s+/g, ' ').trim()
+  m = t.match(/^(\d{1,2})\.? (?:de )?([a-z]+)\.? (?:de )?(\d{4})(?: (\d{1,2}):(\d{2})(?::\d{2})?)?$/)
+  if (m && monthOfName(m[2])) return ymdhm(m[3], monthOfName(m[2]), m[1], m[4], m[5])
+  m = UI_DAY_FIRST && t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?: (\d{1,2}):(\d{2})(?::\d{2})?)?$/)
+  if (m) return ymdhm(m[3], m[2], m[1], m[4], m[5])
   if (/[a-z]/i.test(s) && /\d{4}/.test(s)) { const d = new Date(s); if (!Number.isNaN(+d)) return ymd(d) }
   return ''
 }
@@ -179,7 +204,7 @@ function fromText(p, raw) {
   raw = str(raw).trim()
   if (!raw) return null
   switch (p.type) {
-    case 'number': return parseNum(raw)
+    case 'number': return parseNum(raw, p.format)
     case 'checkbox': return /^(yes|true|y|✓|✔|o|예|1|checked)$/i.test(raw)
     case 'date': return parseDateRangeLoose(raw) || null
     case 'select': case 'status': return optionByName(p, raw, true).id

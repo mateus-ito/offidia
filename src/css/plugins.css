@@ -78,3 +78,31 @@
 .plg-cat-desc{color:var(--muted);font-size:13px;line-height:1.45}
 .plg-cat-row .xb{flex:none;margin-top:2px}
 .plg-cat-src{font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere}
+/* 데이터 연결(plugins-data.js): 안내 줄 · 올리면 보이는 단추 · 연결 창 · 레이아웃 모듈 */
+.plg-blk,.db-plg{position:relative}
+.plg-link{display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:6px 10px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:13px}
+.plg-link .icn{width:15px;height:15px;flex:none}
+.plg-link span{flex:1;min-width:0;overflow-wrap:anywhere}
+.plg-link button{flex:none;font-size:12.5px}
+.plg-tools{position:absolute;top:4px;inset-inline-end:4px;z-index:2;display:none}
+.plg-blk:hover>.plg-link-slot .plg-tools,.db-plg:hover>.plg-link-slot .plg-tools,.plg-tools:focus-within{display:flex}
+.plg-tools button{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--muted);cursor:pointer}
+.plg-tools button:hover{background:var(--hover);color:var(--fg)}
+.plg-tools .icn{width:14px;height:14px}
+.plg-blk>.md-resize{bottom:-9px;height:10px;z-index:1}
+.plg-blk>.md-resize::after{bottom:2px}
+.editing .plg-blk:hover>.md-resize{display:block}
+.plg-linkbox{display:flex;flex-direction:column;gap:16px;width:min(480px,82vw);max-height:62vh;overflow:auto;padding:2px}
+.plg-linksrc{display:flex;flex-direction:column;gap:6px}
+.plg-linksrc select{width:100%;min-width:0;box-sizing:border-box}
+.plg-link-h{display:flex;align-items:center;gap:6px;font-size:14px}
+.plg-link-h .icn,.plg-map-k .icn{width:15px;height:15px;color:var(--muted);flex:none}
+.plg-linksrc small{color:var(--muted);font-weight:400;font-size:12px}
+.plg-map{display:flex;flex-direction:column;gap:6px;padding-inline-start:12px;border-inline-start:2px solid var(--line)}
+.plg-map-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:10px;font-size:13.5px}
+.plg-map-k{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.plg-map-row.need select{border-color:var(--warn)}
+.plg-mod{margin:0 0 10px}
+.plg-modprev{display:flex;align-items:center;gap:8px;padding:14px 10px;border-radius:6px;background:var(--hover);color:var(--muted);font-size:13px}
+.plg-modprev .icn{width:16px;height:16px}
+@media print{.plg-link,.plg-tools,.plg-blk>.md-resize{display:none!important}}

@@ -37,7 +37,7 @@ function openTexPop(anchor, tex, { block = false, onInput, onDone }) {
   const paint = () => { if (ta.value.trim()) prev.innerHTML = texToMathML(ta.value, false); else prev.textContent = tt('TeX 수식을 입력하세요') }
   const el = h('div', { class: 'texpop', 'data-norubber': '' }, ta,
     h('div', { class: 'tex-row' }, prev, h('button', { class: 'tex-ok', title: 'Enter', onclick: () => closeTexPop(true, true) }, tt('완료 ↵'))))
-  texPop = { el, ta, onDone }
+  texPop = { el, ta, onDone, anchor, rect: snapRect(anchor.getBoundingClientRect()) }
   ta.addEventListener('input', () => { paint(); if (onInput) onInput(ta.value) })
   ta.addEventListener('keydown', (e) => {
     e.stopPropagation() // 문서의 단축키(실행 취소 등)가 입력 상자의 것을 가로채지 않게

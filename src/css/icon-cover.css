@@ -1,5 +1,5 @@
 /* 아이콘·커버 고르기 */
-.menu.epick{width:356px;min-width:0;max-width:calc(100vw - 16px);max-height:none;overflow:visible;padding:0}
+.menu.epick{width:356px;min-width:0;max-width:min(calc(100vw - 16px),calc(var(--vvw,100vw) - 16px));max-height:calc(var(--vvh,100vh) - 16px);overflow:auto;padding:0}
 .epick .ep-tabs{display:flex;align-items:center;gap:2px;padding:4px 8px 0;border-bottom:1px solid var(--line)}
 .epick .ep-tab{border:0;background:none;padding:6px 8px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
 .epick .ep-tab.on{color:var(--fg);border-bottom-color:var(--fg)}
@@ -13,7 +13,7 @@
 .epick .ep-cats{display:flex;gap:1px;padding:0 8px 4px}
 .epick .ep-cats button{flex:1;border:0;background:none;height:28px;border-radius:5px;cursor:pointer;font-size:16px;padding:0;filter:grayscale(.6);opacity:.7}
 .epick .ep-cats button:hover,.epick .ep-cats button.on{background:var(--hover);filter:none;opacity:1}
-.epick .ep-scroll{height:264px;overflow:auto;padding:0 8px 8px;position:relative}
+.epick .ep-scroll{height:min(264px,calc(var(--vvh,100vh) - 160px));overflow:auto;padding:0 8px 8px;position:relative}
 .epick .ep-sec{font-size:12px;color:var(--faint);font-weight:600;padding:8px 2px 4px}
 .epick .ep-none{padding:24px 8px;color:var(--faint);text-align:center}
 .emoji-grid{display:grid;grid-template-columns:repeat(10,1fr)}

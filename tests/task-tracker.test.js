@@ -106,7 +106,7 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'T', home: 'h', docId:
     const shown = () => ev(() => [...document.querySelectorAll('.db-tr[data-row]')].map((e) => e.querySelector('.db-td.title .tv').textContent.trim()))
     eq('나를 정하지 않음: 행 없음 + 안내', [await shown(), await ev(() => { const e = document.querySelector('.db-me-hint'); return e && e.textContent })], [[], '이 보기는 “나”로 거릅니다. 이 브라우저에서 내가 어느 구성원인지 정하세요.나 정하기…'])
     await page.click('.db-me-hint button'); await page.waitForSelector('.st-row[data-key="me"] select')
-    eq('설정 › 이 문서 › 나', await ev(() => { const s = document.querySelector('.st-row[data-key="me"] select'); return [[...s.options].map((o) => o.textContent), s.value] }), [['정하지 않음', 'Ann', 'Bo'], ''])
+    eq('설정 › 이 문서 › 일반 › 구성원 › 나', await ev(() => { const s = document.querySelector('.st-row[data-key="me"] select'); return [[...s.options].map((o) => o.textContent), s.value] }), [['정하지 않음', 'Ann', 'Bo'], ''])
     await page.selectOption('.st-row[data-key="me"] select', 'u2'); await w(150)
     eq('브라우저에 문서별로 적는다(문서에는 없음)', [await ev(() => localStorage.getItem('offidia:me:doc-tt')), 'me' in (await doc())], ['"u2"', false])
     await page.keyboard.press('Escape'); await w(200)

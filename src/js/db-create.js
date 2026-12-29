@@ -77,8 +77,8 @@ function createDbFromSlash(kind, b, el, empty) {
 
 function bindDbEvents() {
   document.addEventListener('mousedown', (e) => { if (pop && !pop.el.contains(e.target) && !(menu && menu.el.contains(e.target))) closePop() }, true)
-  ui.scroller.addEventListener('scroll', () => closePop(), { passive: true })
-  window.addEventListener('resize', () => closePop())
+  ui.scroller.addEventListener('scroll', () => { if (keepFloatOnScroll()) repositionOpenFloats(); else closePop() }, { passive: true })
+  window.addEventListener('resize', () => { if (onViewChange()) return; closePop() })
   bindDbExtras()
   bindCellSel()
 }

@@ -297,7 +297,7 @@ function openGroupPop(dbId, viewId, anchor) {
       const rekey = (c) => { delete c.collapsed; delete c.hidden } // 묶는 법이 바뀌면 그룹 키도 바뀐다
       const pairs = [...(sub || view.type !== 'board' ? [['', tt('없음')]] : []), ...propPairs.filter(([id]) => !sub || id !== view.group)]
       box.append(h('div', { class: 'sec' }, sub ? (view.type === 'board' ? tt('하위 그룹 (가로 줄)') : tt('하위 그룹')) : tt('그룹화')),
-        line(tt('기준'), popSel(pairs, view[gk] || '', (id) => popCommit(() => { const v = V(); if (id) v[gk] = id; else delete v[gk]; delete v[ck]; dbViewFix(dbPageOf(dbId).db, v) }))))
+        line(tt('기준'), popPropSel(pairs, view[gk] || '', (id) => popCommit(() => { const v = V(); if (id) v[gk] = id; else delete v[gk]; delete v[ck]; dbViewFix(dbPageOf(dbId).db, v) }))))
       if (!p) return
       const kind = opKind(p)
       if (kind === 'date') {
@@ -337,7 +337,7 @@ function openGroupPop(dbId, viewId, anchor) {
       if (view.type !== 'timeline') part(true)
       const cc = view.colCalc || {}, cp = propById(dbp, cc.prop)
       box.append(h('div', { class: 'sec' }, view.type === 'board' ? tt('열 머리글 계산') : tt('그룹 머리글 계산')),
-        line(tt('속성'), popSel([['', tt('행 개수')], ...propPairs], cp ? cp.id : '', (pid) => popCommit(() => {
+        line(tt('속성'), popPropSel([['', tt('행 개수')], ...propPairs], cp ? cp.id : '', (pid) => popCommit(() => {
           const v = V(), np = pid && propById(dbPageOf(dbId), pid)
           if (np) v.colCalc = { prop: pid, fn: calcDefault(np) }; else delete v.colCalc
         }))))

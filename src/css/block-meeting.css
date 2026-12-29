@@ -1,0 +1,27 @@
+/* ---- 회의록 블록 (block-meeting.js) ---- */
+.meet{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:4px 0;font-size:14px}
+.meet-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.meet-name{display:inline-flex;align-items:center;gap:6px;font-weight:600;min-width:0}
+.meet .icn{width:15px;height:15px;flex:none}
+.meet-acts{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-inline-start:auto}
+.meet-btn{display:inline-flex;align-items:center;gap:5px}
+.meet-more{border:0;background:none;color:var(--muted);border-radius:4px;padding:4px;cursor:pointer;display:grid;place-items:center}
+.meet-more:hover{background:var(--hover);color:var(--fg)}
+.meet-live{width:9px;height:9px;border-radius:50%;background:var(--danger)}
+.meet-live.off{background:var(--faint)}
+.meet-clock{font-variant-numeric:tabular-nums}
+.meet-level{width:48px;height:4px;border-radius:2px;background:var(--hover);overflow:hidden}
+.meet-level>i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
+[dir=rtl] .meet-level>i{transform-origin:right}
+.meet-state,.meet-note{color:var(--muted)}
+.meet-note{margin-top:4px;font-size:13px}
+.meet-note.warn{color:var(--danger)}
+.meet-lines{margin-top:6px}
+.meet-lines>summary{cursor:pointer;color:var(--muted);width:fit-content}
+.meet-lines>div{max-height:360px;overflow:auto;margin-top:4px;user-select:text}
+.meet-lines p{margin:6px 0;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.meet-lines time{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;margin-inline-end:8px;user-select:none}
+.meet-left>div{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.meet-left span{flex:1;min-width:0;overflow-wrap:anywhere}
+.stt-msg:empty{display:none}
+@media print{.meet-acts,.meet-note{display:none}.meet-lines>div{max-height:none}}

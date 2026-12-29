@@ -16,6 +16,7 @@ block-table.css
 block-columns.css
 block-toc-breadcrumb.css
 block-equation.css
+block-meeting.css
 popups.css
 icon-cover.css
 search.css

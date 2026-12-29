@@ -294,7 +294,7 @@ function openPicker(anchor, tabs, { onRemove = null, start = 0 } = {}) {
   const el = h('div', { class: 'menu epick' },
     h('div', { class: 'ep-tabs' }, btns, h('span', { class: 'sp' }), onRemove && h('button', { class: 'ep-x', onclick: () => { closeMenu(); onRemove() } }, tt('제거'))), body)
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu() } })
-  menu = { el, items: [], active: 0, keyboard: false }
+  menu = { el, items: [], active: 0, keyboard: false, anchor }
   const rect = anchor.getBoundingClientRect()
   placePopup(el, rect)
   const first = tabs[start] || tabs[0]

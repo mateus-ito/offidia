@@ -1,7 +1,8 @@
 // ---- 대화상자와 알림 -----------------------------------------------------------
 /** actions: [{label, value, primary, danger, run}] — run은 클릭(사용자 제스처) 안에서 바로 실행된다.
- *  onOpen({ el, close }): 띄운 뒤 한 번 불린다. close(v)로 단추 없이 닫을 수 있다(기다리던 일이 끝났을 때 등). */
-function modal({ title, body, actions = [{ label: tt('확인'), value: true, primary: true }], onOpen }) {
+ *  onOpen({ el, close }): 띄운 뒤 한 번 불린다. close(v)로 단추 없이 닫을 수 있다(기다리던 일이 끝났을 때 등).
+ *  head: true → .xp-head(icon + 제목 + 닫기 단추), cls → .modal에 덧붙일 class. */
+function modal({ title, body, actions = [{ label: tt('확인'), value: true, primary: true }], onOpen, icon = '', head = false, cls = '' }) {
   closeMenu(); hideFmt()
   return new Promise((resolve) => {
     let done = false
@@ -9,8 +10,12 @@ function modal({ title, body, actions = [{ label: tt('확인'), value: true, pri
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null) } }
     const btns = actions.map((a) => h('button', { class: a.primary ? 'primary' : a.danger ? 'danger' : null,
       onclick: () => finish(a.run ? a.run() : a.value === undefined ? null : a.value) }, ico(a.label)))
+    const titleEl = head
+      ? h('div', { class: 'xp-head' }, h('h2', null, icon ? iconSlot(icon) : null, title),
+        h('button', { type: 'button', class: 'xp-x', title: tt('닫기 (Esc)'), 'aria-label': tt('닫기'), onclick: () => finish(null) }, svgIcon('x')))
+      : h('h2', null, title)
     const back = h('div', { class: 'modal-back', onmousedown: (e) => { if (e.target === back) finish(null) } },
-      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, title),
+      h('div', { class: 'modal' + (cls ? ' ' + cls : ''), role: 'dialog', 'aria-modal': 'true' }, titleEl,
         typeof body === 'string' ? h('p', null, body) : body, h('div', { class: 'acts' }, btns)))
     document.body.append(back)
     document.addEventListener('keydown', onKey, true)

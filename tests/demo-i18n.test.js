@@ -178,16 +178,45 @@ withDoc('demo-edited.html', DOC.replace('단순한 것이 오래 간다.', '단�
       ok(!T.errs.length, `${lang}: no console errors`, T.errs)
       await T.ctx.close()
     }
+    // ---- 독일어 · 포르투갈어(브라질) · 루마니아어: 옮긴 데모 · 수식 · 그림 · CSV · /명령 ----
+    for (const [locale, lang, first, hero, csv] of [
+      ['de-DE', 'de', 'Erste Schritte', 'Notizen in einer einzigen Datei', 'Designsystem ordnen'],
+      ['pt-BR', 'pt', 'Primeiros passos', 'Notas em um único arquivo', 'Organizar o design system'],
+      ['ro-RO', 'ro', 'Primii pași', 'Notițe într-un singur fișier', 'Organizarea sistemului de design'],
+    ]) {
+      const T = await open('demo.html', locale)
+      eq(`${lang}: 데모를 옮긴다`, await T.ev('[UI_LANG, S.doc.pages[0].title, dirty()]'), [lang, first, false])
+      const left = await T.ev('(docText(S.doc).match(/.{0,30}[가-힣]+.{0,30}/g) || []).slice(0, 8)')
+      ok(!left.length, `${lang}: 옮긴 문서 전체에 한글이 없다`, left)
+      const num = (v) => (v != null && /^[\d.]+$/.test(v) ? v : typeof v)
+      eq(`${lang}: 수식(prop 이름을 옮긴 식)의 숫자는 한국어와 같다`, JSON.parse(await T.ev(FX)).map((col) => col.map(num)), fxKo.map((col) => col.map(num)))
+      eq(`${lang}: 옮긴 제목 서식 예시도 서식째 보인다`, await T.ev(RICH), [true, true, true, true, true])
+      const asset = await T.ev(`['img-hero', 'file-csv'].map((k) => decodeURIComponent(escape(atob(S.doc.assets[k].split(',')[1]))))`)
+      ok(asset[0].includes(hero) && asset[1].includes(csv) && asset[1].startsWith('\ufeff') && !HANGUL.test(asset.join('')), `${lang}: 글자가 든 그림 · CSV도 그 언어판으로 바꾼다`, asset[1])
+      const slash = await T.ev(`(() => { const t = JSON.stringify(S.doc); return [...new Set((t.match(/<code>\\/[^<]+<\\/code>/g) || []).map((c) => c.slice(7, -7)))] })()`)
+      const notFound = await T.ev(`${JSON.stringify(slash)}.filter((q) => !slashItems(q, {}).some((it) => !it.section))`)
+      ok(slash.length > 15 && !notFound.length, `${lang}: 시작 문서의 /명령을 그 언어의 슬래시 메뉴가 찾는다`, { slash, notFound })
+      const bad = []
+      for (const id of ['p-start', 'p-demo', 'p-dm-proj', 'p-dm-tasks', 'p-help-page', 'p-look-title', 'p-help-db', 'p-help-keys']) {
+        await T.page.evaluate((id) => { location.hash = '#p/' + id }, id)
+        await T.page.waitForTimeout(250)
+        const lines = (await T.page.evaluate(() => document.body.innerText)).split('\n').filter((l) => HANGUL.test(l))
+        if (lines.length) bad.push([id, lines.slice(0, 3)])
+      }
+      ok(!bad.length, `${lang}: 데모 페이지 화면에 한글이 없다`, bad)
+      ok(!T.errs.length, `${lang}: no console errors`, T.errs)
+      await T.ctx.close()
+    }
     // ---- 호스팅 데모도 브라우저 언어로 열린다(“브라우저 설정 따르기”) ----
     for (const file of ['hosted.html', 'hosted-old.html']) {
       const got = []
-      for (const locale of ['ko-KR', 'ja-JP', 'zh-CN', 'es-ES', 'fr-FR', 'ar-EG', 'he-IL', 'de-DE']) {
+      for (const locale of ['ko-KR', 'ja-JP', 'zh-CN', 'es-ES', 'fr-FR', 'ar-EG', 'he-IL', 'de-DE', 'pt-BR', 'ro-RO', 'it-IT']) {
         const T = await open(file, locale)
         got.push([locale, ...(await T.ev('[UI_LANG, S.doc.pages[0].title]'))])
         await T.ctx.close()
       }
       eq(`${file}: 호스팅 데모는 브라우저 언어로(모르는 언어는 영어)`, got,
-        [['ko-KR', 'ko', '시작하기'], ['ja-JP', 'ja', 'はじめに'], ['zh-CN', 'zh', '快速上手'], ['es-ES', 'es', 'Primeros pasos'], ['fr-FR', 'fr', 'Premiers pas'], ['ar-EG', 'ar', 'البدء'], ['he-IL', 'he', 'צעדים ראשונים'], ['de-DE', 'en', 'Getting started']])
+        [['ko-KR', 'ko', '시작하기'], ['ja-JP', 'ja', 'はじめに'], ['zh-CN', 'zh', '快速上手'], ['es-ES', 'es', 'Primeros pasos'], ['fr-FR', 'fr', 'Premiers pas'], ['ar-EG', 'ar', 'البدء'], ['he-IL', 'he', 'צעדים ראשונים'], ['de-DE', 'de', 'Erste Schritte'], ['pt-BR', 'pt', 'Primeiros passos'], ['ro-RO', 'ro', 'Primii pași'], ['it-IT', 'en', 'Getting started']])
     }
     {
       // 언어를 영어로 골랐다가 “브라우저 설정 따르기”를 고르면 한국어 브라우저에서는 한국어로 돌아온다.
@@ -197,7 +226,7 @@ withDoc('demo-edited.html', DOC.replace('단순한 것이 오래 간다.', '단�
       await T.page.evaluate(() => localStorage.setItem('offidia:lang', '"en"'))
       await T.page.reload(); await T.page.waitForFunction(() => !!window.offidia)
       eq('hosted: saved English first', await T.ev('[UI_LANG, S.doc.pages[0].title]'), ['en', 'Getting started'])
-      await T.ev('void openSettings("prefs")'); await T.page.waitForSelector('.st-row[data-key="lang"] select') // 설정 창 › Preferences › Language
+      await T.ev('void openSettings("general")'); await T.page.waitForSelector('.st-row[data-key="lang"] select') // 설정 창 › General › Language
       eq('hosted: the language select shows English', await T.page.inputValue('.st-row[data-key="lang"] select'), 'en')
       await Promise.all([T.page.waitForNavigation(), T.page.selectOption('.st-row[data-key="lang"] select', '')])
       await T.page.waitForFunction(() => !!window.offidia)

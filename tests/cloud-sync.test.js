@@ -572,6 +572,7 @@ function fakeGoogle() {
   ok(!!(await ls('offidia:cloud-auth:dropbox')), 'disconnect: stays logged in (only the file link is dropped)')
   const reloadLinked = async () => {
     await page.evaluate(([key, link]) => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(key + ':')) localStorage.removeItem(k) // 이 파일에서 연결을 잊었다는 표시(cloud-core.js의 linkWrite)
       localStorage.setItem(key, JSON.stringify(link))
       localStorage.removeItem(key.replace('cloud-link', 'mode'))
     }, ['offidia:cloud-link:' + homeId, editLink])

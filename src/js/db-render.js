@@ -215,7 +215,7 @@ function renderDbChips(dbp, view, edit) {
       else val = String(f.value ?? '')
     }
     rules.append(h('button', { class: 'db-chip', type: 'button', disabled: !edit, onclick: open },
-      `${p.name}: ${opLabel(p, f.op)}${val ? ' ' + val : ''}`))
+      `${filterPropText(p, f)}: ${opLabel(p, f.op)}${val ? ' ' + val : ''}`))
   }
   if (edit && view.filters.length) rules.append(h('button', { class: 'db-chip db-filter-add', type: 'button', onclick: open }, tt('+ 필터 추가')))
   if (rules.children.length) box.append(rules)

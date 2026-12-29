@@ -9,9 +9,50 @@
 <!--
   offidia: 파일 하나에 담긴 노트 편집기 (문서 + 뷰어 + 편집기).
 
+  ==== 이 파일을 직접 고칠 때 (HOW TO EDIT THIS FILE: for AI agents, scripts and text editors) ====
+  1. 고칠 곳은 이 주석 바로 아래의 문서 블록(id가 offidia-doc인 script 요소)의 JSON뿐이다. 노트의 모든 내용이 거기 있다.
+     - 화면의 HTML(#app)은 그 JSON으로 그린다. body · style · 맨 아래 앱 script는 고치지 않는다(앱을 업데이트하면 통째로 바뀐다).
+     - 문서 블록 뒤의 자산 블록(application/offidia+asset) · 플러그인 블록(application/offidia+plugin)도 그대로 둔다.
+     - 파일이 크다. 전체를 읽지 말고 offidia-doc을 찾아 그 자리부터 읽는다. 페이지마다 머리 한 줄, 블록 하나가 한 줄이다.
+       "assets"(그림 · 파일의 base64)와 "history"(지난 버전)는 줄이 아주 길 수 있으니 출력하지 않는다. 검색에 걸린 글이 history · trash의 것인지도 확인한다.
+  2. JSON 규칙
+     - 문자열 안의 "<"는 모두 \u003c로 적는다(예: "html":"\u003cb>굵게\u003c/b>"). 그대로 두면 블록이 중간에 닫혀 문서를 읽지 못할 수 있다.
+     - 고친 뒤에도 올바른 JSON이어야 한다(끝 쉼표 · 주석 금지). UTF-8(BOM 없음).
+     - "format" · "version" · "docId"와 이미 있는 id는 바꾸지 않는다. docId가 바뀌면 다른 문서가 되어 클라우드 · 기기 간 동기화가 끊긴다.
+     - 새 페이지 · 블록에는 문서 전체에서 겹치지 않는 id를 준다(예: "p-1a2b3c4d", "b-1a2b3c4d"). 모르는 필드는 지우지 말고 그대로 둔다.
+  3. 내용 쓰기
+     - 블록은 페이지의 "blocks" 배열에 차례로 놓는다. 자식 배열은 없다: 하위 블록은 바로 뒤에 "indent"를 1 크게(0이면 생략, 최대 8) 적는다.
+     - 글 블록 {"id","type","html"}: type은 p · h1 · h2 · h3 · bullet · number · todo("checked":true) · toggle("open":true) · quote · callout("icon"). 한 문단이 한 블록이다.
+       색은 "color": gray · brown · orange · yellow · green · blue · purple · pink · red, 배경색은 뒤에 _bg.
+     - "html"에는 b · i · u · s · code · mark · br · a[href] · span[data-color]와 아래에 적은 멘션 · 날짜 · 수식만 쓴다. 다른 태그와 style · class는 지워진다.
+       글자 &와 <는 HTML대로 &amp; &lt;로 적는다. Markdown은 바뀌지 않고 글자 그대로 보인다.
+     - 그 밖: {"type":"code","text","lang"}(text는 HTML이 아닌 글자 그대로) · {"type":"divider"} · {"type":"image","src","caption"} · {"type":"page","page":페이지 id}. 나머지는 아래 형식 설명.
+     - 페이지 {"id","title","icon","parent","created","updated","blocks"}: "pages"에 넣고 "parent"에 상위 페이지 id(맨 위면 null)를 적는다. 사이드바의 차례는 배열의 차례다.
+       제목은 "title"(글자)만 고친다. 서식이 든 "titleHtml"은 글자가 title과 다르면 무시된다.
+     - 데이터베이스의 행은 "parent"가 그 데이터베이스인 페이지다. 행의 이름은 페이지의 "title", 다른 값은 행의 "props"에 {속성 id: 값}으로 넣는다(속성 이름이 아니라 id).
+       선택 · 상태 = 옵션 id, 다중 선택 = [옵션 id], 숫자 = 수, 체크박스 = true, 날짜 = "2026-12-01"(기간은 "시작/끝"), 사람 = [구성원 id], 관계형 = [행 id](pair가 있으면 상대 행에도).
+       속성과 옵션은 데이터베이스 페이지의 "db"."props"에서 찾는다. 수식 · 롤업 · 생성/편집 일시는 계산하는 값이라 적지 않는다.
+     - 페이지를 지울 때는 그 하위 페이지와, 그 페이지를 가리키는 page · database 블록도 함께 지운다. "home"의 페이지는 지우지 않는다.
+  4. 저장
+     - 열려 있는 편집기는 고친 뒤 1초 안팎에 이 파일을 다시 쓸 수 있다. 쓰기 바로 전에 파일을 다시 읽어 그 내용에 고치고, 여러 곳을 고치면 한 번에 쓴다.
+     - 이 파일에 이어진 편집기(이 파일에 저장 중이거나, 클라우드 · 서버와 함께 "이 HTML 파일에도 저장"을 켠 창)는 1초마다 확인해 바뀐 내용을 불러오고, 클라우드에도 올린다.
+       닫혀 있었으면 다음에 열 때 반영하고, 양쪽이 다 바뀌었으면 어느 쪽을 남길지 사용자에게 묻는다. 이어지지 않은 창은 새로고침해야 보인다.
+     - 클라우드에만 저장하도록 이은 파일("이 HTML 파일에도 저장"이 꺼짐)은 예전 내용일 수 있고, 여기서 고친 것이 클라우드로 가지 않는다. 고치기 전에 사용자에게 알린다.
+     - 문서 블록이 {"format":"offidia/encrypted"…}이면 암호로 잠긴 문서다. 직접 고칠 수 없으니 사용자에게 잠금을 풀어 달라고 한다.
+  5. 스크립트로 고치는 예(Python). 줄 모양이 달라져도 되며, 앱이 다음에 저장할 때 다시 맞춘다.
+       import json, pathlib
+       f = pathlib.Path("offidia.html"); s = f.read_bytes().decode("utf-8")
+       a = s.index(">", s.index("id=" + '"offidia-doc"')) + 1; b = s.index("<" + "/script>", a)
+       doc = json.loads(s[a:b])
+       page = next(p for p in doc["pages"] if p["id"] == doc["home"])
+       page["blocks"].append({"id": "b-1a2b3c4d", "type": "p", "html": "새 문단"})
+       out = json.dumps(doc, ensure_ascii=False, indent=1).replace("<", "\\u003c")
+       f.write_bytes((s[:a] + "\n" + out + "\n" + s[b:]).encode("utf-8"))
+
+  ==== 문서 형식 ====
   문서는 바로 아래 #offidia-doc 블록에 평문 JSON으로 들어 있다.
   - 형식: {"format":"offidia/notes","version":1,"docId":…,"title":…,"home":…,"pages":[…],"assets":{…}}
-  - JSON 안의 모든 "<" 는 < 로 이스케이프되어 있어 블록이 스스로 닫힐 수 없다.
+  - JSON 안의 모든 "<" 는 \u003c 로 이스케이프되어 있어 블록이 스스로 닫힐 수 없다.
   - 블록이 비어 있으면 시작 문서로 부팅한다.
   - 큰 문서(쓰는 그림 · 파일이 64MB를 넘는 문서)는 그림 · 파일을 문서 블록 바로 뒤의 자산 블록에 하나씩 담고, 문서 JSON에는 "assets"를 두지 않는다.
     자산 블록은 type이 application/offidia+asset인 script 요소로, data-key 속성이 자산 키, 내용이 데이터 URL이다(그 안의 "<"는 %3C).

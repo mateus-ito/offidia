@@ -1,5 +1,5 @@
 /* ---- main ---- */
-.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+#app > main.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 .topbar{height:46px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:14px}
 body.side-hidden .topbar{padding-inline-start:46px}
 .topbar>.side-toggle{position:fixed;top:9px;inset-inline-start:10px;z-index:41}
@@ -48,10 +48,13 @@ body:not(.editing) .status.edit-only:is(.syncing,.working){display:flex!importan
 .editing .page-icon{cursor:pointer}
 .editing .page-icon:hover{background:var(--hover)}
 /* 제목 위 단추 줄(아이콘 추가 · 커버 추가 · 댓글 추가 · 백링크): 머리(.page-head)에 마우스를 올렸을 때만.
-   자리는 늘 지킨다(나타나도 제목이 움직이지 않게). 터치 화면처럼 올릴 수 없으면 늘 보인다. 움직임은 motion.css */
-.page-tools{height:28px;display:flex;align-items:center;gap:2px;margin-inline-start:-6px}
-.page-tools button{border:0;background:none;color:var(--faint);border-radius:4px;padding:2px 6px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;white-space:nowrap;opacity:0}
+   자리는 늘 지킨다(나타나도 제목이 움직이지 않게). 터치 화면처럼 올릴 수 없으면 늘 보인다. 움직임은 motion.css.
+   단추가 많아 한 줄에 안 들어가면 이 줄만 가로로 민다(페이지 · 엿보기 창이 같이 밀리지 않게). */
+.page-tools{height:28px;display:flex;align-items:center;gap:2px;margin-inline-start:-6px;max-width:calc(100% + 6px);min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.page-tools::-webkit-scrollbar{display:none}
+.page-tools button{border:0;background:none;color:var(--faint);border-radius:4px;padding:2px 6px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;white-space:nowrap;opacity:0;flex:none}
 .page-tools button:hover{background:var(--hover);color:var(--muted)}
+.page-tools button:focus-visible{outline-offset:-2px} /* 줄이 넘치는 것을 자르므로 안쪽에 */
 .page-tools .bl-ic{display:inline-flex;margin-inline-end:.45em}
 .page-tools .bl-tw{margin-inline-start:2px}
 .page-head:is(:hover,.hover) .page-tools button,.page-tools:has(:focus-visible) button{opacity:1}

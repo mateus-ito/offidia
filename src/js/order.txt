@@ -1,6 +1,7 @@
 # 이어 붙이는 순서(위에서 아래로). 한 줄에 파일 하나. 새 파일은 들어갈 자리에 한 줄 더한다.
 core-base.js
 i18n.js
+dict-pack.js
 i18n-en.js
 demo-en.js
 i18n-zh.js
@@ -11,6 +12,12 @@ i18n-es.js
 demo-es.js
 i18n-fr.js
 demo-fr.js
+i18n-de.js
+demo-de.js
+i18n-pt.js
+demo-pt.js
+i18n-ro.js
+demo-ro.js
 i18n-ar.js
 demo-ar.js
 i18n-he.js
@@ -56,6 +63,7 @@ edit-autoreplace-emoji.js
 edit-keys.js
 edit-paste.js
 import-html-blocks.js
+ui-viewport.js
 ui-menu.js
 ui-select.js
 ui-datetime.js
@@ -74,9 +82,11 @@ shortcuts.js
 ai-providers.js
 ai-mcp.js
 ai-chat.js
+ai-opencode.js
 ai-agent.js
 ai-chat-panel.js
 ai-images.js
+stt.js
 block-image.js
 block-image-tools.js
 block-media.js
@@ -141,6 +151,7 @@ block-columns.js
 block-toc-breadcrumb.js
 tex-mathml.js
 block-equation.js
+block-meeting.js
 sync-file.js
 sync-progress.js
 sync-connect.js
@@ -167,6 +178,8 @@ plugins-core.js
 plugins-runtime.js
 plugins-api.js
 plugins-ui.js
+plugins-data.js
+plugins-ai.js
 plugins-settings.js
 status-bar.js
 right-side.js

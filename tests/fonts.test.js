@@ -82,9 +82,9 @@ const TEST_TTF = Buffer.from('AAEAAAAKAIAAAwAgT1MvMkUgRP0AAAEoAAAAYGNtYXAADACUAA
     await ev('void openSettings("doc")'); await page.waitForTimeout(200)
     const st = await page.evaluate(() => document.querySelector('.modal.st').innerText)
     check('settings › general lists the embedded font', /문서에 담은 글꼴/.test(st) && /Box Font/.test(st) && /문서 기본 글꼴/.test(st), st.slice(0, 400))
-    await page.click('.st-item[data-page="prefs"]'); await page.waitForTimeout(100)
+    await page.click('.st-item[data-page="appearance"]'); await page.waitForTimeout(100)
     const sp = await page.evaluate(() => document.querySelector('.modal.st').innerText)
-    check('settings › preferences has font names and direction controls', /화면 글꼴/.test(sp) && /본문 글꼴/.test(sp) && /코드 글꼴/.test(sp) && /방향 컨트롤 항상 보이기/.test(sp))
+    check('settings › appearance has font names and direction controls', /화면 글꼴/.test(sp) && /본문 글꼴/.test(sp) && /코드 글꼴/.test(sp) && /방향 컨트롤 항상 보이기/.test(sp))
     await page.keyboard.press('Escape'); await page.waitForTimeout(100)
 
     // ---- 빼기: 쓰던 페이지는 기본 글꼴로 ----

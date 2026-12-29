@@ -78,27 +78,27 @@ function turnIntoToggleHeading(ids, t, { focusText = false } = {}) {
 }
 
 // ---- 슬래시 색 명령 ------------------------------------------------------------
-// /빨강 · /파랑 배경 · /red · /red background · /기본 · /红色 · /蓝色背景 · /默认 · /赤 · /青の背景 · /デフォルト · /أحمر · /خلفية زرقاء · /אדום · /רקע כחול
+// /빨강 · /파랑 배경 · /red · /red background · /기본 · /红色 · /蓝色背景 · /默认 · /赤 · /青の背景 · /デフォルト · /أحمر · /خلفية زرقاء · /אדום · /רקע כחול · /rot · /blau hintergrund · /vermelho · /fundo azul · /roșu · /fundal albastru
 // — 지금 블록의 글자 색·배경 색을 바꾼다.
 // 항목은 블록 메뉴·블록 명령(Ctrl+/)과 같은 colorItems()에서 얻고, 여기서는 이름으로 찾는 법만 더한다.
 // 입력을 알아듣는 낱말(번역하지 않는다). 영어 색 이름은 키(red…)로 받는다
-// 아랍어는 남성 · 여성형을 함께 받는다(/أحمر · /خلفية حمراء), 히브리어는 /אדום · /רקע אדום
-const COLOR_ALIAS = { gray: '회색 그레이 grey 灰色 グレー 灰 رمادي رمادية אפור', brown: '갈색 브라운 棕色 褐色 ブラウン 茶色 茶 بني بنية חום', // i18n-ignore
-  orange: '주황 주황색 오렌지 橙色 オレンジ 橙 برتقالي برتقالية כתום', yellow: '노랑 노란색 노란 옐로 黄色 イエロー 黄 أصفر اصفر صفراء צהוב', // i18n-ignore
-  green: '초록 초록색 녹색 그린 绿色 緑 緑色 グリーン أخضر اخضر خضراء ירוק', blue: '파랑 파란색 파란 블루 蓝色 青 青色 ブルー أزرق ازرق زرقاء כחול', // i18n-ignore
-  purple: '보라 보라색 퍼플 紫色 紫 パープル بنفسجي بنفسجية أرجواني סגול', pink: '분홍 분홍색 핑크 粉色 粉红色 ピンク 桃色 وردي وردية ורוד', red: '빨강 빨간색 빨간 레드 红色 赤 赤色 レッド أحمر احمر حمراء אדום' } // i18n-ignore
+// 아랍어는 남성 · 여성형을 함께 받는다(/أحمر · /خلفية حمراء), 히브리어는 /אדום · /רקע אדום. 독일어 · 포르투갈어 · 루마니아어는 악센트 없이 적는다(uiFold로 견준다)
+const COLOR_ALIAS = { gray: '회색 그레이 grey 灰色 グレー 灰 رمادي رمادية אפור grau cinza gri', brown: '갈색 브라운 棕色 褐色 ブラウン 茶色 茶 بني بنية חום braun marrom maro', // i18n-ignore
+  orange: '주황 주황색 오렌지 橙色 オレンジ 橙 برتقالي برتقالية כתום laranja portocaliu', yellow: '노랑 노란색 노란 옐로 黄色 イエロー 黄 أصفر اصفر صفراء צהוב gelb amarelo galben', // i18n-ignore
+  green: '초록 초록색 녹색 그린 绿色 緑 緑色 グリーン أخضر اخضر خضراء ירוק grun gruen verde', blue: '파랑 파란색 파란 블루 蓝色 青 青色 ブルー أزرق ازرق زرقاء כחול blau azul albastru', // i18n-ignore
+  purple: '보라 보라색 퍼플 紫色 紫 パープル بنفسجي بنفسجية أرجواني סגול lila violett roxo mov violet', pink: '분홍 분홍색 핑크 粉色 粉红色 ピンク 桃色 وردي وردية ורוד rosa roz', red: '빨강 빨간색 빨간 레드 红色 赤 赤色 レッド أحمر احمر حمراء אדום rot vermelho rosu' } // i18n-ignore
 /** 슬래시 메뉴 항목에 색 명령을 붙인다. 색 이름을 정확히 쳤으면(/빨강, /red) 색을 맨 위에 둔다. */
 function withColorSlash(q, ctx, base) {
-  q = q.trim().toLowerCase().replace(/\s+/g, ' ')
+  q = uiFold(q.trim()).replace(/\s+/g, ' ')
   const all = []
   colorItems((c) => applyColorSlash(c, ctx)).filter((it) => !it.section).forEach((it, i) => {
     // colorItems의 순서: 기본, 글자 색 9개, 배경 색 9개
     const name = i ? COLOR_NAMES[(i - 1) % COLOR_NAMES.length] : '', bg = i > COLOR_NAMES.length
     const own = name ? [name, ...COLOR_ALIAS[name].split(' ')] : ['기본', '기본 색', 'default', 'none', '색 지우기', '색 없음', '默认', '默认颜色', '清除颜色', '无颜色', 'デフォルト', '既定', '色なし', '色をクリア', // i18n-ignore — 입력 낱말
-      'افتراضي', 'بدون لون', 'إزالة اللون', 'ברירת מחדל', 'ללא צבע', 'ניקוי צבע'] // i18n-ignore — 입력 낱말
-    const names = bg ? [...own.flatMap((n) => [n + ' 배경', n + '배경', n + ' background', n + ' bg', n + '背景', n + ' 背景', n + 'の背景', n + '背景色', 'خلفية ' + n, n + ' خلفية', 'רקע ' + n, n + ' רקע']), name + '_bg'] : own // i18n-ignore — 입력 낱말
+      'افتراضي', 'بدون لون', 'إزالة اللون', 'ברירת מחדל', 'ללא צבע', 'ניקוי צבע', 'standard', 'keine farbe', 'farbe entfernen', 'padrao', 'sem cor', 'remover cor', 'implicit', 'fara culoare', 'elimina culoarea'] // i18n-ignore — 입력 낱말
+    const names = bg ? [...own.flatMap((n) => [n + ' 배경', n + '배경', n + ' background', n + ' bg', n + '背景', n + ' 背景', n + 'の背景', n + '背景色', 'خلفية ' + n, n + ' خلفية', 'רקע ' + n, n + ' רקע', n + ' hintergrund', n + 'er hintergrund', 'fundo ' + n, n + ' fundo', 'fundal ' + n, n + ' fundal']), name + '_bg'] : own // i18n-ignore — 입력 낱말
     const hint = name ? (bg ? tt('배경 색') : tt('글자 색')) : tt('글자 색 · 배경 색 지우기')
-    const generic = bg ? ['색', 'color', '배경', 'background', 'bg', '颜色', '背景', '背景色', '色', 'لون', 'خلفية', 'צבע', 'רקע'] : ['색', 'color', '글자 색', '颜色', '文字颜色', '色', '文字色', 'لون', 'لون النص', 'צבע', 'צבע טקסט'] // i18n-ignore — 입력 낱말
+    const generic = bg ? ['색', 'color', '배경', 'background', 'bg', '颜色', '背景', '背景色', '色', 'لون', 'خلفية', 'צבע', 'רקע', 'farbe', 'hintergrund', 'hintergrundfarbe', 'cor', 'fundo', 'cor de fundo', 'culoare', 'fundal', 'culoare de fundal'] : ['색', 'color', '글자 색', '颜色', '文字颜色', '色', '文字色', 'لون', 'لون النص', 'צבע', 'צבע טקסט', 'farbe', 'textfarbe', 'cor', 'cor do texto', 'culoare', 'culoarea textului'] // i18n-ignore — 입력 낱말
     all.push({ item: { ...it, hint }, names, generic })
   })
   const hit = q ? all.filter((x) => x.names.some((n) => n.includes(q)) || x.generic.some((g) => g.startsWith(q))) : all
