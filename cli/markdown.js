@@ -46,7 +46,7 @@ function editable(b) {
   const prefixes = { p: '', h1: '# ', h2: '## ', h3: '### ', quote: '> ', callout: '> [!note] ', bullet: '- ', number: '1. ', todo: b.checked ? '- [x] ' : '- [ ] ' }
   if (!Object.hasOwn(prefixes, b.type) || !b.html || /<(?!\/?(?:b|i|s|code|a)(?:>| href="[^"]*">))/.test(b.html)) return null
   const line = '  '.repeat(b.indent || 0) + prefixes[b.type] + down.turndown(b.html)
-  if (line.startsWith('🔒 ') || line.startsWith('▦ ') || line.includes('\n') || /^`{3}/.test(line)) return null
+  if (line.startsWith('▶ ') || line.startsWith('🔒 ') || line.startsWith('▦ ') || line.includes('\n') || /^`{3}/.test(line)) return null
   // Only expose inline formatting we can reproduce without losing markup.
   const check = lineBlock(line)
   return check.type === b.type && check.html === b.html ? line : null
@@ -112,7 +112,7 @@ function subtreeEnd(blocks, index) {
   return end
 }
 
-function previewGroup(group, doc, blocks) {
+function previewGroup(group, doc, blocks, controls) {
   const [head] = group
   if (head.type !== 'synced' && head.type !== 'columns') return previewBlock(head, doc, blocks)
   let label = '**Columns**'
@@ -130,7 +130,14 @@ function previewGroup(group, doc, blocks) {
       if (group.length === 1) label += ' · source unavailable'
     }
   }
-  const lines = group.slice(1).map(b => b.type === 'column' ? '' : previewBlock(b, doc, blocks))
+  let line = (controls?.line || 0) + 1
+  const lines = group.slice(1).map(b => {
+    const text = b.type === 'column' ? '' : previewBlock(b, doc, blocks)
+    const button = controls && b.type === 'button' && blocks.includes(b)
+    if (button) controls.buttons.push({ line, block: b.id })
+    line += text.split('\n').length
+    return button ? '▶ ' + text : text
+  })
   return [label, ...lines].join('\n').trimEnd()
 }
 
@@ -163,7 +170,7 @@ function parse(body, previews, changes) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     if (!raw.trim()) continue
-    if (raw.startsWith('🔒 ') || raw.startsWith('▦ ')) {
+    if (raw.startsWith('▶ ') || raw.startsWith('🔒 ') || raw.startsWith('▦ ')) {
       const preview = previews[next++]
       if (!preview || raw !== preview.lines[0]) throw Error('Keep table labels and read-only blocks intact and in order')
       const input = lines.slice(i, i + preview.lines.length)
@@ -191,10 +198,23 @@ function parse(body, previews, changes) {
   return result
 }
 
-export function markdown(blocks, doc = { pages: [] }) {
+export function markdown(blocks, doc = { pages: [] }, controls) {
   // The app seeds a new page with one empty paragraph. Let the first edit fill it.
   const empty = blocks.length === 1 && blocks[0].type === 'p' && blocks[0].html === ''
   const groups = [], before = [], display = [], previews = []
+  function preview(view, prefix) {
+    const key = Symbol()
+    const text = prefix + view.text.replace(/\r\n?/g, '\n').trimEnd()
+    previews.push({ key, prefix, read: view.read, lines: text.split('\n') })
+    before.push(key)
+    display.push(text.includes('\n') ? text + '\n' : text)
+  }
+  // Database properties have a protected line but no backing content block.
+  for (const property of controls?.properties || []) {
+    controls.buttons.push({ line: controls.line++, property: property.id })
+    groups.push([])
+    preview({ text: '**' + singleLine(property.label || property.name || 'Button') + '** · button' }, '▶ ')
+  }
   for (let i = 0; i < blocks.length;) {
     const block = blocks[i]
     const end = ['synced', 'columns'].includes(block.type) ? subtreeEnd(blocks, i) : i + 1
@@ -205,16 +225,14 @@ export function markdown(blocks, doc = { pages: [] }) {
       before.push(line)
       display.push(line)
     } else {
-      const key = Symbol(block.type)
       const view = block.type === 'database' ? databaseTable(doc, block)
         : block.type === 'table' && block.rows?.length ? simpleTable(block, doc, blocks)
-        : { text: previewGroup(group, doc, blocks) }
-      const prefix = view.read ? '▦ ' : '🔒 '
-      const text = prefix + view.text.replace(/\r\n?/g, '\n').trimEnd()
-      previews.push({ key, prefix, read: view.read, lines: text.split('\n') })
-      before.push(key)
-      display.push(text.includes('\n') ? text + '\n' : text)
+        : { text: previewGroup(group, doc, blocks, controls) }
+      const button = controls && block.type === 'button'
+      if (button) controls.buttons.push({ line: controls.line, block: block.id })
+      preview(view, button ? '▶ ' : view.read ? '▦ ' : '🔒 ')
     }
+    if (controls) controls.line += display.at(-1).split('\n').length
     i = end
   }
   function read(body, changes) {
@@ -247,6 +265,7 @@ export function markdown(blocks, doc = { pages: [] }) {
     }
     // Indenting the next paragraph would silently append it to the shared note or layout.
     for (const group of groups) {
+      if (!group.length) continue
       const head = group[0]
       if (!['synced', 'columns'].includes(head.type)) continue
       const index = result.indexOf(head)

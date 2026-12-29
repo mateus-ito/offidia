@@ -15,6 +15,19 @@ local function disk()
     }) .. "</script>",
   }, file)
 end
+for _, how in ipairs({ "side", "center", "full" }) do
+  table.insert(pages[1].blocks, {
+    id = how,
+    type = "button",
+    label = "Open",
+    actions = { { type = "open", target = "page", page = "p2", how = how } },
+  })
+end
+table.insert(pages[1].blocks, {
+  id = "icon",
+  type = "button",
+  actions = { { type = "icon", icon = "📎" } },
+})
 disk()
 vim.env.OFFIDIA_FILE = file
 vim.api.nvim_feedkeys(vim.keycode("<leader>on"), "mx", false)
@@ -52,6 +65,21 @@ vim.cmd('execute "normal! \\<C-o>"')
 assert(vim.api.nvim_get_current_buf() == a, "back")
 vim.api.nvim_feedkeys(vim.keycode("<C-i>"), "nx", false)
 assert(vim.api.nvim_get_current_buf() == b, "forward")
+vim.cmd("buffer " .. a)
+local function press(line)
+  vim.api.nvim_win_set_cursor(0, { line, 0 })
+  vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+end
+press(8)
+assert(vim.api.nvim_get_current_buf() == b and vim.fn.winnr("$") == 2, "side split")
+vim.cmd.close()
+press(9)
+assert(vim.api.nvim_get_current_buf() == b and vim.api.nvim_win_get_config(0).relative == "editor", "float")
+vim.cmd.close()
+press(11)
+assert(vim.fn.getline(3) == "icon: 📎", "action refresh")
+press(10)
+assert(vim.api.nvim_get_current_buf() == b and vim.fn.winnr("$") == 1, "full page")
 local notices = {}
 vim.notify = function(msg)
   table.insert(notices, msg)

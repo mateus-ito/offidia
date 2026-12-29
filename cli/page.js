@@ -3,7 +3,7 @@ import { databaseTable, applyCells, editable, propertyValue } from './database.j
 import YAML from 'yaml'
 import { markdown } from './markdown.js'
 
-export function draft(page, db, doc) {
+export function draft(page, db, doc, buttons) {
   if (page.db) {
     const table = databaseTable(doc, { db: page.id }, true)
     return {
@@ -26,8 +26,11 @@ export function draft(page, db, doc) {
       meta.properties[field.name] = propertyValue(field, page.props?.[field.id], false)
     }
   }
-  const content = markdown(page.blocks, doc)
-  const text = '---\n' + YAML.stringify(meta, { lineWidth: 0 }) + '---\n\n' + content.body + '\n'
+  const header = '---\n' + YAML.stringify(meta, { lineWidth: 0 }) + '---\n\n'
+  const content = markdown(page.blocks, doc, buttons && {
+    buttons, line: header.split('\n').length, properties: db?.props.filter(p => p.type === 'button')
+  })
+  const text = header + content.body + '\n'
   function apply(input) {
     if (!input.trim()) {
       // A blank write clears ordinary content without deleting protected structures.

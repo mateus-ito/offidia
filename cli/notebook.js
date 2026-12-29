@@ -33,13 +33,13 @@ export function open(file) {
   return { doc, save, file, version: revision(html), appSource: () => html.slice(end) }
 }
 
-export function prepare(notebook, page, adding = false) {
+export function prepare(notebook, page, adding = false, buttons) {
   const { doc, save } = notebook
   const parent = doc.pages.find(p => p.id === page.parent)
   if ((page.locked && !page.db) || (adding && parent?.locked)) throw Error('Unlock the page in Offidia first')
   const db = parent?.db
   const before = JSON.stringify(page)
-  const editor = draft(page, db, doc)
+  const editor = draft(page, db, doc, buttons)
   function write(input) {
     const rows = editor.apply(input)
     const changed = adding || before !== JSON.stringify(page)

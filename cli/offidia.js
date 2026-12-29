@@ -22,7 +22,7 @@ function find(pages, ref) {
   return matches[0]
 }
 
-function main() {
+async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
@@ -35,7 +35,7 @@ function main() {
   if (values.switch && values.file !== undefined) throw Error(usage)
   if (command === 'nvim') {
     const request = JSON.parse(fs.readFileSync(0, 'utf8'))
-    return process.stdout.write(JSON.stringify(bufferRequest(request)))
+    return process.stdout.write(JSON.stringify(await bufferRequest(request)))
   }
   const picking = command === 'pick' && ref
   if (command === 'folder') {
@@ -156,7 +156,7 @@ function edit(notebook, adding, ref, parentId) {
   }
 }
 
-try { main() } catch (error) {
+try { await main() } catch (error) {
   console.error('offidia: ' + printable(error.message))
   process.exitCode = 1
 }

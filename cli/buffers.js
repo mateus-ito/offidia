@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { press } from './buttons.js'
 import { open, prepare } from './notebook.js'
 
 // Rebuild the draft against the latest file on every request. Unrelated pages
@@ -10,7 +11,8 @@ function buffer(book, { id, seed, input, base }) {
   if (!seed && !existing) throw Error('Page no longer exists')
   if (seed?.parent && !pages.some(p => p.id === seed.parent)) throw Error('Parent no longer exists')
   const page = existing || { id, title: seed.title, parent: seed.parent, icon: '', blocks: [] }
-  const editor = prepare(book, page, !!seed)
+  const buttons = []
+  const editor = prepare(book, page, !!seed, buttons)
   const schema = pages.find(p => p.id === page.parent)?.db?.props
   const version = createHash('sha256').update(JSON.stringify([page, schema, editor.text])).digest('hex')
   if (input !== undefined) {
@@ -18,7 +20,7 @@ function buffer(book, { id, seed, input, base }) {
     const written = editor.write(input)
     if (written) return buffer(book, { id })
   }
-  return { text: editor.text, version, title: page.title }
+  return { text: editor.text, version, title: page.title, buttons }
 }
 
 function linkTargets(pages) {
@@ -56,12 +58,26 @@ function iconTargets(book) {
   return [...items.values()]
 }
 
-export function bufferRequest({ file, pages, links, icons }) {
+export async function bufferRequest({ file, pages, links, icons }) {
   const book = open(file)
   if (icons) return iconTargets(book)
   if (links) return linkTargets(book.doc.pages)
-  if (!pages.length || (pages.length > 1 && pages.some(p => p.input !== undefined)))
+  if (!pages.length || (pages.length > 1 && pages.some(p => p.input !== undefined || p.button)))
     throw Error('Write one page at a time')
+  const action = pages[0].button
+  if (action) {
+    const { id, base } = pages[0]
+    const current = buffer(book, { id })
+    if (current.version !== base) throw Error('Page changed on disk. Check the button and try again')
+    const control = current.buttons.find(b => b.line === action.line)
+    if (!control) throw Error('No button here')
+    const result = await press(book, book.doc.pages.find(p => p.id === id), control, action)
+    if (result.changed) {
+      result.buffer = buffer(book, { id })
+      book.save()
+    }
+    return [result]
+  }
   return pages.map(page => {
     try { return buffer(book, page) }
     catch (error) { return { error: error.message } }
