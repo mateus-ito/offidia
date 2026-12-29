@@ -212,6 +212,7 @@ function moreMenuPageX() {
     ok && !p.db && { label: tt('버전 기록'), icon: '🕘', hint: tt('{n}개', { n: histOf(p.id).length }, 'version') + ' · Ctrl+Alt+H', action: () => openHistory(p.id) },
     ok && !p.db && edit && { label: tt('지금 버전 저장'), icon: '📌', hint: 'Ctrl+Alt+S', action: () => saveVersionNow(p.id) },
     ok && edit && { label: tt('페이지 템플릿으로 저장'), icon: '🧩', hint: tt('하위 페이지 포함'), action: () => saveAsTemplate(p.id) },
+    ok && edit && { label: tt('휴지통으로'), icon: '🗑', danger: true, action: () => deletePage(p.id) },
   ].filter(Boolean)
 }
 /** 사이드바 문서 메뉴 */
