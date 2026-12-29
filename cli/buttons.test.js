@@ -146,3 +146,109 @@ test('keep a repaired draft unsaved when a separate validation error remains', a
   assert.ok(result.corrected.includes('Keep this'))
   assert.deepEqual(fs.readFileSync(file), before)
 })
+
+test('pasting only a button over the entire buffer cannot clear a page', async t => {
+  const { request, file } = demo(t)
+  const id = 'p-dm-kickoff'
+  const { text, version } = await request(id)
+  const original = fs.readFileSync(file)
+  const result = await request(id, { base: version, input: '▶ **Add task** · button\n' })
+  assert.equal(result.repaired, true)
+  assert.equal(result.text, text)
+  assert.deepEqual(fs.readFileSync(file), original)
+})
+
+test('a moved button keeps its original position and a new adjacent code block stays intact', async t => {
+  const { file, page, request } = demo(t)
+  const book = open(file)
+  const id = 'p-dm-proj'
+  const project = book.doc.pages.find(p => p.id === id)
+  const button = project.blocks.find(b => b.type === 'button')
+  project.blocks = [{ id: 'a', type: 'p', html: 'Before' }, button, { id: 'z', type: 'p', html: 'After' }]
+  book.save()
+  const { text, version } = await request(id)
+  const line = text.split('\n').find(l => l.startsWith('▶'))
+  const moved = text.replace('Before\n' + line, line + '\nBefore')
+  const restored = await request(id, { base: version, input: moved })
+  assert.equal(restored.text, text)
+  assert.deepEqual(page(id).blocks, project.blocks)
+  const input = text.replace('Before\n' + line, '```js\nnewCode()\n```')
+  const saved = await request(id, { base: version, input })
+  assert.equal(saved.repaired, true)
+  assert.equal(page(id).blocks[0].text, 'newCode()')
+  assert.deepEqual(page(id).blocks[1], button)
+  assert.equal(saved.text.split('\n')[saved.buttons[0].line - 1], line)
+})
+
+test('bulk edits reject invalid conditions before committing any step', async t => {
+  for (const filter of [
+    { prop: 'title' },
+    { prop: 'title', op: 'contains', value: '' },
+    { prop: 'title', op: 'unknown', value: 'anything' },
+    { prop: 'c-dm-st', op: 'is_not', value: 'deleted-option' }
+  ]) {
+    const { file, run } = demo(t, [
+      { type: 'icon', icon: '⚠️' },
+      { type: 'icon', target: 'db', db: 'p-dm-tasks', where: [filter], icon: '⭐' }
+    ])
+    const before = fs.readFileSync(file)
+    await assert.rejects(run('p-dm-proj', 'extra'), /filters/)
+    assert.deepEqual(fs.readFileSync(file), before)
+  }
+})
+
+test('a valid filter only changes matching rows and excludes templates', async t => {
+  const { file, run } = demo(t, [{
+    type: 'icon', target: 'db', db: 'p-dm-tasks', icon: '⭐',
+    where: [{ prop: 'c-dm-st', op: 'is', value: 'o-dm-todo' }]
+  }])
+  await run('p-dm-proj', 'extra')
+  const starred = open(file).doc.pages.filter(p => p.icon === '⭐').map(p => p.id)
+  assert.deepEqual(starred, ['p-dm-t7', 'p-dm-t8', 'p-dm-t9'])
+})
+
+test('repeated confirmations create a single row and open that row only after approval', async t => {
+  const { file, run } = demo(t, [
+    { type: 'add', db: 'p-dm-tasks', id: 'row' },
+    { type: 'confirm', text: 'First?' },
+    { type: 'icon', target: 'made', from: 'row', icon: '🚀' },
+    { type: 'confirm', text: 'Second?' },
+    { type: 'open', target: 'made', from: 'row', how: 'side' }
+  ])
+  const before = fs.readFileSync(file)
+  const count = open(file).doc.pages.length
+  const first = await run('p-dm-proj', 'extra')
+  assert.equal(first.prompt.body, 'First?')
+  const second = await run('p-dm-proj', 'extra', { approved: 1, revision: first.revision })
+  assert.equal(second.prompt.body, 'Second?')
+  assert.deepEqual(fs.readFileSync(file), before)
+  const result = await run('p-dm-proj', 'extra', { approved: 2, revision: second.revision })
+  const pages = open(file).doc.pages
+  assert.equal(pages.length, count + 1)
+  assert.equal(result.open.how, 'side')
+  assert.equal(pages.find(p => p.id === result.open.id).icon, '🚀')
+})
+
+test('repair buttons pasted above or into YAML without losing frontmatter edits', async t => {
+  const { request, page } = demo(t)
+  const id = 'p-dm-t1'
+  const { text, version, buttons } = await request(id)
+  const button = text.split('\n')[buttons[0].line - 1]
+  const input = button + '\n' + text.replace(/^title:.*$/m, 'title: Changed\n' + button)
+  const saved = await request(id, { base: version, input })
+  assert.equal(saved.repaired, true)
+  assert.equal(page(id).title, 'Changed')
+  assert.equal(saved.text.split(button).length, 2)
+})
+
+test('removing just the marker or suffix does not leave a duplicate paragraph', async t => {
+  const { request } = demo(t)
+  const id = 'p-dm-proj'
+  const { text, version, buttons } = await request(id)
+  const button = text.split('\n')[buttons[0].line - 1]
+  for (const fragment of [button.slice(2), button.replace(/ · button$/, '')]) {
+    const saved = await request(id, { base: version, input: text.replace(button, fragment) })
+    assert.equal(saved.repaired, true)
+    assert.equal(saved.text, text)
+  }
+})

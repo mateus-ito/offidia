@@ -4,24 +4,43 @@ import { press } from './buttons.js'
 import { buttonLine } from './markdown.js'
 import { open, prepare } from './notebook.js'
 
-// Match generated controls separately from identical text in code examples.
-// Restore missing buttons at their offsets within each changed run of lines.
+// Treat a fenced example as one unit so repairs never insert a live button
+// between the backticks. Only the original draft has trusted line metadata.
+function buttonTokens(body, generated) {
+  const lines = body.split('\n'), tokens = []
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i]
+    const fence = text.match(/^(`{3,})\s*([^`\s]*)\s*$/)?.[1]
+    if (fence) {
+      const start = i++
+      while (i < lines.length && lines[i].trimEnd() !== fence) i++
+      tokens.push({ text: lines.slice(start, i + 1).join('\n'), button: false })
+    } else {
+      tokens.push({ text, button: generated ? generated.has(i) : buttonLine(text) })
+    }
+  }
+  return tokens
+}
+
 function repairButtons(original, input, buttons) {
-  if (!input.trim() || (!buttons.length && !input.includes('▶'))) return input
+  if (original === input || !input.trim() || (!buttons.length && !input.includes('▶'))) return input
+  // A pasted button alone must never turn into an intentional blank write.
+  if (input.split('\n').every(line => !line.trim() || buttonLine(line))) return original
   const split = text => text.match(/^(---\n[\s\S]*?\n---\n)?([\s\S]*)$/)
-  const [, header = '', body] = split(input)
   const [, oldHeader = '', oldBody] = split(original)
+  // Pasting at the first line can put a control above the YAML delimiter.
+  if (oldHeader) input = input.replace(/^(?:▶ .* · button[ \t]*\n)+(?=---\n)/, '')
+  const [, rawHeader = '', body] = split(input)
+  const header = rawHeader.split('\n').filter(line => !line.startsWith('▶ ') || !buttonLine(line)).join('\n')
+  if (oldHeader && !header) return input // Let frontmatter validation report the problem.
   const first = oldHeader.split('\n').length
   const generated = new Set(buttons.map(b => b.line - first))
-  const before = oldBody.split('\n').map((text, i) => ({ text, button: generated.has(i) }))
-  let fence
-  const after = body.split('\n').map(text => {
-    const button = !fence && buttonLine(text)
-    if (fence) {
-      if (text.trimEnd() === fence) fence = undefined
-    } else fence = text.match(/^(`{3,})\s*([^`\s]*)\s*$/)?.[1]
-    return { text, button }
-  })
+  const before = buttonTokens(oldBody, generated)
+  const after = buttonTokens(body, null)
+  // A move across a single paragraph can look like the paragraph moved.
+  // If only controls changed, retain the exact original order and block IDs.
+  const plain = tokens => tokens.filter(t => !t.button).map(t => t.text).join('\n')
+  if (plain(before) === plain(after)) return header + oldBody
   const parts = diffArrays(before, after, {
     comparator: (a, b) => a.text === b.text && a.button === b.button
   })
@@ -34,7 +53,11 @@ function repairButtons(original, input, buttons) {
     }
     const kept = part.added ? part.value.filter(line => !line.button) : []
     removed.forEach((line, index) => {
-      if (line.button) kept.splice(index, 0, line)
+      if (!line.button) return
+      // Recognize a removed marker or suffix only at the original control.
+      const candidate = kept[index]?.text
+      const partial = candidate === line.text.slice(2) || candidate === line.text.replace(/ · button$/, '')
+      kept.splice(index, partial ? 1 : 0, line)
     })
     result.push(...kept)
     removed = []
@@ -61,6 +84,7 @@ function buffer(book, { id, seed, input, base }) {
     if (version !== base) throw Error('Page changed on disk. Use :OffidiaDiff to compare before saving')
     const corrected = repairButtons(editor.text, input, buttons)
     const repaired = corrected !== input || (!input.trim() && buttons.length > 0)
+    if (!seed && corrected === editor.text) return { text: corrected, version, title: page.title, buttons, repaired }
     try {
       const written = editor.write(corrected)
       if (written || repaired) return { ...buffer(book, { id }), repaired }
