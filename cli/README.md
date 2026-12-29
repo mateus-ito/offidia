@@ -52,6 +52,12 @@ displayed data changes, the plugin preserves unsaved text and blocks stale write
   the version you reviewed. If it has changed again, compare again.
 - To discard local edits instead, run `:OffidiaReload!`. Close the comparison split with `:q`.
 
+## Picker colors
+
+Both pickers inherit the terminal foreground, background and ANSI palette. The current row
+reverses foreground and background. Inside Neovim the palette comes from its embedded
+terminal, which your colorscheme can customize. Set `NO_COLOR=1` for monochrome.
+
 ## Choose your notebook folder
 
 Run `offidia` from any directory. It searches your system Documents folder (falling back to

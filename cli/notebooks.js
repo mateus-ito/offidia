@@ -76,12 +76,19 @@ export function choose(switching, open) {
   return { file, notebook }
 }
 
+// Let the terminal (including Neovim's terminal buffer) resolve its own palette.
+const colors = process.env.NO_COLOR ? '--no-color' : [
+  '--color=base16', 'fg:-1', 'bg:-1', 'gutter:-1', 'border:-1:dim', 'info:-1:dim', 'footer:-1',
+  'label:cyan', 'prompt:cyan:bold', 'pointer:cyan:bold', 'header:green', 'hl:yellow:bold',
+  'bg+:-1', 'fg+:-1:regular:strip:reverse', 'hl+:-1:regular:reverse:underline'
+].join(',')
+
 export function picker(rows, label, prompt, footer, header, keys) {
   const args = [
     '--layout=reverse', '--delimiter=\t', '--with-nth=2', '--highlight-line', '--no-multi', '--ansi',
     '--border=rounded', '--border-label= Offidia  /  ' + label + ' ', '--border-label-pos=3',
     '--padding=1,2', '--prompt=' + prompt + '  › ', '--pointer=▸', '--info=inline-right',
-    '--color=border:60,label:117,prompt:117,pointer:117,hl:215,hl+:215,bg+:#253653,fg+:255,footer:146,header:108,info:103',
+    colors,
     '--footer=' + footer, '--footer-border=top'
   ]
   if (header) args.push('--header=' + header)

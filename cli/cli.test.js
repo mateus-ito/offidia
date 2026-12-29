@@ -142,6 +142,7 @@ function library(t) {
   fs.writeFileSync(path.join(home, 'xdg-user-dir'), '#!/bin/sh\necho "$HOME/Documents"\n', { mode: 0o700 })
   fs.writeFileSync(path.join(home, 'fzf'), `#!/bin/sh
 rows=$(cat)
+echo "$*" >> "$HOME/args"
 case "$*" in
   *"Find page"*)
     echo "$rows" >> "$HOME/seen"
@@ -158,9 +159,9 @@ esac
     fs.writeFileSync(file, prefix + JSON.stringify({ format: 'offidia/notes', version: 1, pages: [{ ...page, title: name }] }) + suffix)
     return file
   }
-  function run(args, pick = '') {
+  function run(args, pick = '', env = {}) {
     return spawnSync(process.execPath, ['offidia.js', ...args], {
-      encoding: 'utf8', timeout: 5000, env: { ...process.env, HOME: home, OFFIDIA_FILE: '', PICK: pick,
+      encoding: 'utf8', timeout: 5000, env: { ...process.env, HOME: home, OFFIDIA_FILE: '', PICK: pick, ...env,
         XDG_CONFIG_HOME: path.join(home, '.config'), PATH: home + path.delimiter + process.env.PATH }
     })
   }
@@ -402,4 +403,23 @@ test('Neovim plugin picks, jumps between buffers, refreshes and detects conflict
   const result = spawnSync('nvim', ['--clean', '--headless', '--cmd', 'set rtp+=.', '-l', 'plugin-test.lua'],
     { encoding: 'utf8', timeout: 20000 })
   assert.equal(result.status, 0, result.stderr)
+})
+
+test('both pickers use the terminal palette and respect NO_COLOR', t => {
+  for (const NO_COLOR of ['', '1']) {
+    const { run, add, home } = library(t)
+    add('One.html')
+    add('Two.html')
+    const result = run([], 'One', { NO_COLOR })
+    assert.equal(result.status, 0, result.stderr)
+    const args = fs.readFileSync(path.join(home, 'args'), 'utf8').trim().split('\n')
+    assert.ok(args.some(line => line.includes('Find notebook')))
+    assert.ok(args.some(line => line.includes('Find page')))
+    for (const line of args) {
+      assert.match(line, NO_COLOR ? /--no-color/ : /--color=base16,.*fg\+:-1:regular:strip:reverse/)
+      assert.doesNotMatch(line, /#[a-f0-9]{6}/i)
+    }
+    const rows = fs.readFileSync(path.join(home, 'seen'), 'utf8')
+    assert.doesNotMatch(rows, NO_COLOR ? /\x1b/ : /\x1b\[38;/)
+  }
 })

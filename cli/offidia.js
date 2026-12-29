@@ -100,8 +100,9 @@ function pick(pages, file, status) {
     const kind = page.locked ? ' [locked]' : page.db ? ' [database]' : ''
     const title = names.pop()
     const parent = names.length ? names.join(' / ') + ' / ' : ''
-    const dim = text => '\x1b[38;5;146m' + printable(text) + '\x1b[0m'
-    return dim(parent) + printable(title + kind) + '\x1b[38;5;109m' + printable(tags) + '\x1b[0m' + '\t' + dim(page.id)
+    if (process.env.NO_COLOR) return printable(parent + title + kind + tags) + '\t' + printable(page.id)
+    const dim = text => '\x1b[2m' + printable(text) + '\x1b[0m'
+    return dim(parent) + printable(title + kind) + '\x1b[36m' + printable(tags) + '\x1b[0m' + '\t' + dim(page.id)
   })
   return picker(rows, printable(file), 'Find page',
     'Enter edit   Ctrl-N new   Ctrl-A child   Ctrl-O notebooks   Tab IDs   Esc quit',
