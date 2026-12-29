@@ -5,7 +5,7 @@ The HTML file remains the notebook. The CLI creates a private temporary `page.md
 
 ## Install and try it
 
-You'll need Node.js 20.19+ with npm, Neovim (`nvim`), and a recent `fzf` (tested with 0.75) on your PATH.
+You'll need Node.js 20.19+ with npm, Neovim 0.10+ (`nvim`), and a recent `fzf` (tested with 0.75) on your PATH.
 Run these commands from the repository root to install and build a disposable notebook.
 
 ```sh
@@ -16,8 +16,11 @@ offidia -f "$demo/offidia.html"
 ```
 
 Type `Trip plan`, press **Ctrl-N**, enter insert mode, and write a few lines.
-Use `:wq` to save and return. Search for `Trip plan`, press **Enter**, change a checkbox,
-and save again. Open the demo HTML in a browser to check both edits.
+Use `:w` to save without leaving Neovim. Edit again and repeat. Use `:q` to return to the picker.
+
+To see changes live, open the HTML in Chrome or Edge, click **Edit**, and select the same
+file. A visible, connected tab checks the file about once a second. A view-only tab needs
+a refresh. Finish any pending browser edits before opening the Neovim draft.
 
 ## Choose your notebook folder
 
@@ -89,12 +92,30 @@ show dates and page links while keeping reminders and formatting in the notebook
 are informational. Use the browser to run actions or edit locked content. If a preview changes,
 the CLI keeps the draft and leaves the notebook untouched.
 
-## Databases
+## Tables and database rows
 
-Open a page containing a database to see a read-only Markdown table with the title and up
+Open a page containing a database to see a Markdown table with the title and up
 to four visible properties. Select the **[database]** entry in the picker to browse all rows
 and stored columns in groups of four, even for boards and galleries. Press `:q` to return.
-Select a row by title to edit it, or press **Ctrl-A** on the database to add a row.
+Press **Ctrl-A** on a database in the picker to add a row.
+
+| Inside Neovim | Action |
+| --- | --- |
+| `:w` | Commit the current page and its table edits to the notebook |
+| `gf` or Enter on a database row | Open its page, properties and body |
+| Backspace in Normal mode | Return to the previous page and refresh its table |
+
+Save before following a link or returning. Navigation replaces the current buffer and clears
+its undo history. In `[Launch](#p/p-123)`, edit `Launch` to rename the row. Keep the link
+target, row order, table labels, separators and column structure intact.
+
+**▦ marks an editable table.** Edit existing cells, using `\|` for a literal pipe. Ordinary tables
+accept inline Markdown when the original cell can round-trip. Database cells use plain values.
+Use existing option names, comma-separated multi-select values, numbers and Yes/No for
+checkboxes. Clear a property by emptying its cell. People, files, relations, auto IDs, locked
+rows and rich cells that cannot round-trip stay read-only. Use the browser for structural
+changes. A row may appear in multiple views. Edit it once and `:w` refreshes the others.
+Conflicting edits to the same cell are rejected.
 
 Tables use notebook order and skip templates, formulas, rollups, buttons and audit fields.
 Linked blocks use the first view and support select/status equality and inequality filters.
@@ -107,9 +128,11 @@ Other fields stay in the notebook. Creating rows assigns auto IDs but skips brow
 
 ## Saving and recovery
 
-The CLI writes the notebook when Neovim exits successfully. `:q!` before writing cancels the edit.
-After `:w`, use `:cq` to abort. A failed save, changed notebook or editor failure leaves a changed
-draft at the printed path. Reopen the page, merge the draft manually and remove it after recovery.
+Every successful `:w` or `:wq` writes immediately. `:q!` and `:cq` cannot undo earlier writes.
+If validation fails, correct the buffer and retry `:w`. If the notebook changed on disk, the
+CLI refuses to overwrite it. Quit with `:q!`, reopen the page, and merge the recovery draft
+at the printed path. Remove the draft after recovery. Editors that ignore the Neovim startup
+commands fall back to a single save on successful exit.
 Only local, unencrypted v1 notebooks are supported. The CLI reads the whole file into memory,
 checks for concurrent changes and replaces it via a temporary file in the same directory.
 Keep a backup and avoid simultaneous saves. CLI edits do not create browser history snapshots.

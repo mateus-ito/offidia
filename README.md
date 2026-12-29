@@ -224,8 +224,9 @@ Addresses and tokens stay in the browser and are never written into the file.
 ### Edit pages in Neovim
 
 The optional [Offidia CLI](cli/README.md) lets you search page paths and tags with fzf, press Enter
-to edit a page as Markdown, and use `:wq` to return to the picker. Press Ctrl-N to create a page or
-Ctrl-A to add a child. The CLI writes your changes back into the same local HTML notebook.
+to edit a page as Markdown, and use `:w` to save to the local HTML notebook without leaving Neovim.
+Edit table cells directly or press `gf` on a database row to open its page. Save and press Backspace
+to return. In the picker, press Ctrl-N to create a page or Ctrl-A to add a child.
 
 ### Let other tools edit the file
 

@@ -1,4 +1,4 @@
-import { databasePreview } from './database.js'
+import { databaseTable, cells } from './database.js'
 import { randomUUID } from 'node:crypto'
 import { diffArrays } from 'diff'
 import MarkdownIt from 'markdown-it'
@@ -7,6 +7,10 @@ import Turndown from 'turndown'
 const md = new MarkdownIt().disable('image')
 const down = new Turndown({ emDelimiter: '*' })
 down.addRule('strike', { filter: ['s', 'del'], replacement: text => '~~' + text + '~~' })
+
+function inline(text) {
+  return md.renderInline(text).replace(/<(\/?)strong>/g, '<$1b>').replace(/<(\/?)em>/g, '<$1i>')
+}
 
 function lineBlock(line) {
   const spaces = line.match(/^ */)[0].length
@@ -27,7 +31,7 @@ function lineBlock(line) {
       b.checked = /x/i.test(mark)
     } else b.type = mark.endsWith('.') ? 'number' : 'bullet'
   }
-  b.html = md.renderInline(text).replace(/<(\/?)strong>/g, '<$1b>').replace(/<(\/?)em>/g, '<$1i>')
+  b.html = inline(text)
   return b
 }
 
@@ -42,7 +46,7 @@ function editable(b) {
   const prefixes = { p: '', h1: '# ', h2: '## ', h3: '### ', quote: '> ', callout: '> [!note] ', bullet: '- ', number: '1. ', todo: b.checked ? '- [x] ' : '- [ ] ' }
   if (!Object.hasOwn(prefixes, b.type) || !b.html || /<(?!\/?(?:b|i|s|code|a)(?:>| href="[^"]*">))/.test(b.html)) return null
   const line = '  '.repeat(b.indent || 0) + prefixes[b.type] + down.turndown(b.html)
-  if (line.startsWith('🔒 ') || line.includes('\n') || /^`{3}/.test(line)) return null
+  if (line.startsWith('🔒 ') || line.startsWith('▦ ') || line.includes('\n') || /^`{3}/.test(line)) return null
   // Only expose inline formatting we can reproduce without losing markup.
   const check = lineBlock(line)
   return check.type === b.type && check.html === b.html ? line : null
@@ -62,7 +66,7 @@ function previewBlock(b, doc, blocks) {
   const icon = b.icon && !b.icon.startsWith('asset:') ? b.icon + ' ' : ''
   const text = richText(b.html)
   switch (b.type) {
-    case 'database': return databasePreview(doc, b)
+    case 'database': return databaseTable(doc, b).text
     case 'callout': return '> ' + (icon || '💡 ') + text
     case 'toggle': return '▸ ' + text
     case 'page': case 'transclude': {
@@ -130,21 +134,48 @@ function previewGroup(group, doc, blocks) {
   return [label, ...lines].join('\n').trimEnd()
 }
 
-// Each protected span has one internal diff key. Its text never enters the Markdown parser.
-function parse(body, previews) {
+function simpleTable(block, doc, blocks) {
+  const text = previewBlock(block, doc, blocks)
+  const lines = text.split('\n')
+  function read(input) {
+    const rows = block.rows.map((row, i) => {
+      const index = i === 0 ? 2 : i + 3
+      if (input[index] === lines[index]) return row
+      const values = cells(input[index], row.length)
+      const original = cells(lines[index], row.length)
+      return row.map((html, j) => {
+        if (values[j] === original[j]) return html
+        if (inline(richText(html)) !== html) throw Error('Rich table cells are read-only')
+        return inline(values[j])
+      })
+    })
+    if (input[0] !== lines[0] || input[1] !== '' || input[3] !== lines[3])
+      throw Error('Keep the table header separator intact')
+    return { ...block, rows }
+  }
+  return { text, read }
+}
+
+// Each special span has an internal diff key, independent of its editable cells.
+function parse(body, previews, changes) {
   const lines = body.split('\n'), result = []
   let next = 0
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     if (!raw.trim()) continue
-    if (raw.startsWith('🔒 ')) {
+    if (raw.startsWith('🔒 ') || raw.startsWith('▦ ')) {
       const preview = previews[next++]
-      if (!preview || !preview.lines.every((line, j) => lines[i + j] === line))
+      if (!preview || raw !== preview.lines[0]) throw Error('Keep table labels and read-only blocks intact and in order')
+      const input = lines.slice(i, i + preview.lines.length)
+      input[0] = raw.slice(preview.prefix.length)
+      let replacement
+      if (preview.read && input.length === preview.lines.length) replacement = preview.read(input, changes)
+      else if (!preview.lines.every((line, j) => lines[i + j] === line))
         throw Error('Locked blocks are read-only. Keep their content and order intact')
-      result.push({ raw: preview.key })
+      result.push({ raw: preview.key, replacement })
       i += preview.lines.length - 1
-      if (['database', 'table'].includes(preview.type) && lines[i + 1]?.trimStart().startsWith('|'))
-        throw Error('Tables are read-only. Edit database rows separately')
+      if (preview.read && lines[i + 1]?.trimStart().startsWith('|'))
+        throw Error('Keep the same number of table rows')
       continue
     }
     const fence = raw.match(/^(`{3,})\s*([^`\s]*)\s*$/)
@@ -175,16 +206,20 @@ export function markdown(blocks, doc = { pages: [] }) {
       display.push(line)
     } else {
       const key = Symbol(block.type)
-      const text = '🔒 ' + previewGroup(group, doc, blocks).replace(/\r\n?/g, '\n').trimEnd()
-      previews.push({ key, type: block.type, lines: text.split('\n') })
+      const view = block.type === 'database' ? databaseTable(doc, block)
+        : block.type === 'table' && block.rows?.length ? simpleTable(block, doc, blocks)
+        : { text: previewGroup(group, doc, blocks) }
+      const prefix = view.read ? '▦ ' : '🔒 '
+      const text = prefix + view.text.replace(/\r\n?/g, '\n').trimEnd()
+      previews.push({ key, prefix, read: view.read, lines: text.split('\n') })
       before.push(key)
       display.push(text.includes('\n') ? text + '\n' : text)
     }
     i = end
   }
-  function read(body) {
+  function read(body, changes) {
     if (empty && !body.trim()) return blocks
-    const after = parse(body, previews)
+    const after = parse(body, previews, changes)
     const lines = after.map(item => item.raw)
     const result = []
     let old = 0, pos = 0, removed = []
@@ -195,7 +230,11 @@ export function markdown(blocks, doc = { pages: [] }) {
         continue
       }
       for (let j = 0; j < part.count; j++, pos++) {
-        if (!part.added) result.push(...groups[old++])
+        if (!part.added) {
+          const group = groups[old++]
+          if (after[pos].replacement) result.push(after[pos].replacement)
+          else result.push(...group)
+        }
         else {
           const { block } = after[pos], prior = removed[j]
           if (!block) throw Error('Cannot move protected blocks')

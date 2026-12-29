@@ -36,7 +36,7 @@ function fixture(t, extra = {}) {
     assert.ok(read().startsWith(prefix) && read().endsWith(suffix))
     return JSON.parse(read().slice(prefix.length, -suffix.length))
   }
-  return { run, read, doc, html }
+  return { run, read, doc, html, file }
 }
 
 test('list, add child, edit by title and preserve untouched data', t => {
@@ -224,10 +224,10 @@ test('embedded databases show readable values and protect rows during surroundin
     people: [{ id: 'u', name: 'Mia' }] }
   const { run, doc, read, html } = fixture(t, data)
   const editor = draft(project, null, data)
-  assert.match(editor.text, /Ship \\\| test now +\| Done +\| Mia/)
+  assert.match(editor.text, /Ship \\\| test now\]\(#p\/r\) +\| Done +\| Mia/)
   assert.doesNotMatch(editor.text, /Cost|Template/)
   const failed = run(['edit', 'p1'], "fs.writeFileSync(file, source.replace('Done', 'Open'))")
-  assert.match(failed.stderr, /read-only/)
+  assert.match(failed.stderr, /option/)
   assert.equal(read(), html)
   const opened = run(['edit', 'tasks'], "if (!source.includes('Cost') || !source.includes('| 0 ')) process.exit(1)")
   assert.equal(opened.status, 0, opened.stderr)
@@ -243,7 +243,7 @@ test('demo shows Tasks, Team and the filtered linked board without changing view
   const project = doc.pages.find(p => p.id === 'p-dm-proj')
   const original = structuredClone(doc)
   const editor = draft(project, null, doc)
-  assert.deepEqual(editor.text.match(/\d+ rows · read-only/g), ['9 rows · read-only', '3 rows · read-only', '6 rows · read-only'])
+  assert.deepEqual(editor.text.match(/\d+ rows · gf to open/g), ['9 rows · gf to open', '3 rows · gf to open', '6 rows · gf to open'])
   editor.apply(editor.text)
   assert.deepEqual(doc, original)
   project.blocks.find(b => b.views).views[0].filters[0].op = 'unsupported'
@@ -281,4 +281,116 @@ test('demo columns, rich dates, buttons and synced notes survive surrounding edi
   original[1].html = 'New project'
   assert.deepEqual(project.blocks.slice(0, -1), original)
   assert.equal(project.blocks.at(-1).html, 'After shortcuts')
+})
+
+function tasks() {
+  const db = { id: 'tasks', title: 'Tasks', blocks: [], db: { props: [
+    { type: 'title', name: 'Name' },
+    { type: 'select', name: 'Stage', id: 'stage', options: [{ id: 'a', name: 'Open' }, { id: 'b', name: 'Done' }] },
+    { type: 'number', name: 'Hours', id: 'hours' },
+    { type: 'checkbox', name: 'Paid', id: 'paid' },
+    { type: 'text', name: 'Notes', id: 'notes' },
+    { type: 'person', name: 'Lead', id: 'lead' }
+  ] } }
+  const row = { id: 'r1', title: 'Ship', parent: 'tasks', props: { stage: 'a', hours: 12, lead: ['u'] }, blocks: [] }
+  return { pages: [db, row, { ...structuredClone(row), id: 'r2' }] }
+}
+
+test('edit typed database cells by stable link and preserve unrelated rows and properties', t => {
+  const data = tasks()
+  const { run, doc, read, html } = fixture(t, data)
+  for (const edit of ["replace('r1)', 'r2)')", "replace('12', 'none')", "replace('| u ', '| X ')",
+    "replace('Ship', 'A').replace('Ship](#p/r1)', 'B](#p/r1)')", "replace('Open', 'Done').replace('No ', 'Maybe ')"]) {
+    const r = run(['edit', 'tasks'], 'fs.writeFileSync(file, source.' + edit + ')')
+    assert.equal(r.status, 1, edit)
+    assert.equal(read(), html)
+  }
+  const r = run(['edit', 'tasks'], "fs.writeFileSync(file, source.replace('Ship', 'Launch').replace('Open', 'Done').replace('12', '0').replace('No ', 'Yes '))")
+  assert.equal(r.status, 0, r.stderr)
+  const [db, row, other] = doc().pages
+  assert.deepEqual(db, data.pages[0])
+  assert.equal(row.title, 'Launch')
+  assert.deepEqual(row.props, { stage: 'b', hours: 0, paid: true, lead: ['u'] })
+  assert.ok(row.updated)
+  assert.deepEqual(other, data.pages[2])
+})
+
+test('simple tables edit Markdown cells while keeping styles and rich data intact', t => {
+  const block = { type: 'table', id: 't', hrow: true, rows: [['A', 'B'], ['before', '<time data-date="2026-12-12">Today</time>']] }
+  const { run, doc, read, html } = fixture(t, { pages: [{ ...page, blocks: [block] }] })
+  assert.equal(run(['edit', 'p1'], "fs.writeFileSync(file, source.replace('Today', 'Tomorrow'))").status, 1)
+  assert.equal(read(), html)
+  const result = run(['edit', 'p1'], "fs.writeFileSync(file, source.replace('before', '**after**'))")
+  assert.equal(result.status, 0, result.stderr)
+  block.rows[1][0] = '<b>after</b>'
+  assert.deepEqual(doc().pages[0].blocks, [block])
+})
+
+function neovim(t, args, data, commands) {
+  if (spawnSync('nvim', ['--version']).error) { t.skip('Neovim unavailable'); return }
+  const { doc, file } = fixture(t, data)
+  const dir = path.dirname(file)
+  const wrapper = path.join(dir, 'headless')
+  fs.writeFileSync(wrapper, `#!/bin/sh
+exec nvim --headless --clean -c 'autocmd VimEnter * ++nested lua dofile(vim.env.TEST_LUA)' "$@"
+`, { mode: 0o700 })
+  const script = path.join(dir, 'check.lua')
+  fs.writeFileSync(script, `local ok, err = pcall(function()
+    local function disk() return table.concat(vim.fn.readfile(vim.env.OFFIDIA_FILE), '\\n') end
+    ${commands}
+  end)
+  if not ok then print(err); vim.cmd('cq') end
+  vim.cmd('qa!')
+  `)
+  const result = spawnSync(process.execPath, ['offidia.js', ...args], {
+    encoding: 'utf8', timeout: 15000, env: { ...process.env, TMPDIR: dir, OFFIDIA_EDITOR: wrapper, TEST_LUA: script, OFFIDIA_FILE: file }
+  })
+  return { result, doc }
+}
+
+test('Neovim saves while open, follows a row, returns with fresh values and retries failed writes', t => {
+  const data = tasks()
+  data.pages.push({ ...page, blocks: [{ id: 'db', type: 'database', db: 'tasks' }] })
+  const run = neovim(t, ['edit', 'p1'], data, String.raw`
+    vim.fn.search('#p/r1)')
+    vim.cmd('s/Open/Invalid/')
+    assert(not pcall(vim.cmd.write))
+    assert(vim.bo.modified and not disk():find('Invalid'))
+    vim.cmd('s/Invalid/Done/')
+    vim.cmd.write()
+    assert(not vim.bo.modified and disk():find('"stage":"b"'))
+    vim.cmd('normal gf')
+    assert(vim.fn.getline(2) == 'title: Ship')
+    vim.cmd('2s/Ship/Launch/')
+    vim.cmd.write()
+    assert(disk():find('"title":"Launch"'))
+    vim.cmd('execute "normal \\<BS>"')
+    assert(vim.api.nvim_get_current_line():find('Launch'))
+    vim.cmd('s/Launch/Ready/')
+    vim.cmd.write()
+    assert(disk():find('"title":"Ready"'))
+  `)
+  if (!run) return
+  assert.equal(run.result.status, 0, run.result.stderr)
+  assert.equal(run.doc().pages[1].title, 'Ready')
+  assert.equal(run.doc().pages[2].title, 'Ship')
+})
+
+test('Neovim adds just once and rejects a concurrent writer on a later save', t => {
+  const run = neovim(t, ['add', 'First write'], {}, `
+    vim.cmd.write()
+    assert(disk():find('First write'))
+    vim.cmd('2s/First/Second/')
+    vim.cmd.write()
+    local text = disk()
+    assert(text:find('Second write') and not text:find('First write'))
+    vim.fn.writefile({'other writer'}, vim.env.OFFIDIA_FILE, 'a')
+    vim.cmd('2s/Second/Third/')
+    assert(not pcall(vim.cmd.write))
+    assert(vim.bo.modified and disk():find('other writer') and not disk():find('Third write'))
+  `)
+  if (!run) return
+  assert.equal(run.result.status, 1)
+  assert.match(run.result.stderr, /Uncommitted changes/)
+  assert.match(fs.readFileSync(run.result.stderr.match(/Draft kept at (.*)/)[1], 'utf8'), /Third write/)
 })

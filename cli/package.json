@@ -21,6 +21,9 @@
   },
   "files": [
     "offidia.js",
+    "notebook.js",
+    "live.js",
+    "editor.lua",
     "markdown.js",
     "database.js",
     "page.js",

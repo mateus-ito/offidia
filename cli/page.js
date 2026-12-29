@@ -1,31 +1,19 @@
 import { isDeepStrictEqual } from 'node:util'
-import { databasePreview } from './database.js'
+import { databaseTable, applyCells, editable, propertyValue } from './database.js'
 import YAML from 'yaml'
 import { markdown } from './markdown.js'
 
-const editable = new Set(['text', 'url', 'phone', 'email', 'date', 'number', 'checkbox', 'select', 'status', 'multi_select'])
-
-function propertyValue(field, value, writing) {
-  if (value == null) return null
-  const option = v => {
-    const matches = field.options?.filter(o => (writing ? o.name : o.id) === v)
-    if (matches?.length !== 1) throw Error('Unknown or ambiguous option for ' + field.name)
-    return writing ? matches[0].id : matches[0].name
-  }
-  switch (field.type) {
-    case 'select': case 'status': return option(value)
-    case 'multi_select': if (Array.isArray(value)) return [...new Set(value.map(option))]; break
-    case 'number': if (Number.isFinite(value)) return value; break
-    case 'checkbox': if (typeof value === 'boolean') return value; break
-    default: if (typeof value === 'string') return value
-  }
-  throw Error('Expected ' + field.type + ' for ' + field.name)
-}
-
 export function draft(page, db, doc) {
   if (page.db) {
-    const text = databasePreview(doc, { db: page.id }, true) + '\n'
-    return { text, apply() { throw Error('Database tables are read-only. Open a row to edit it') } }
+    const table = databaseTable(doc, { db: page.id }, true)
+    return {
+      text: table.text + '\n',
+      apply(input) {
+        const changes = new Map()
+        table.read(input.replace(/\r\n/g, '\n').trimEnd().split('\n'), changes)
+        return applyCells(changes)
+      }
+    }
   }
   const fields = new Map()
   const meta = { title: page.title, icon: page.icon || '', tags: page.tags || [] }
@@ -70,7 +58,9 @@ export function draft(page, db, doc) {
         else page.props[field.id] = propertyValue(field, value, true)
       }
     }
-    page.blocks = content.read(match[2])
+    const changes = new Map()
+    page.blocks = content.read(match[2], changes)
+    return applyCells(changes)
   }
   return { text, apply }
 }

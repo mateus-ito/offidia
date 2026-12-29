@@ -5,38 +5,13 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
-import { draft } from './page.js'
-import { choose, folder, picker, printable, tag } from './notebooks.js'
+import { open, prepare } from './notebook.js'
+import { fileURLToPath } from 'node:url'
+import { choose, folder, picker, printable } from './notebooks.js'
 
 const usage = 'offidia [--file FILE | --switch] [list | add [title] [--parent ID] | edit ID_OR_TITLE]\n' +
   'offidia folder [PATH]   Show or set your notebook folder (default: Documents)\n' +
   'Run offidia to browse pages. Press Ctrl-O to switch notebooks.'
-
-function open(file) {
-  const html = fs.readFileSync(file, 'utf8')
-  const at = html.indexOf(tag)
-  if (at < 0) throw Error('Missing Offidia document')
-  const start = at + tag.length, end = html.indexOf('</script>', start)
-  if (end < 0) throw Error('Missing closing script tag')
-  const doc = JSON.parse(html.slice(start, end))
-  if (doc.format !== 'offidia/notes' || doc.version !== 1 || !Array.isArray(doc.pages))
-    throw Error('Expected an unencrypted Offidia v1 notebook')
-
-  function save() {
-    const json = JSON.stringify(doc).replaceAll('<', '\\u003c')
-    const tmp = file + '.' + randomUUID()
-    const mode = fs.statSync(file).mode & 0o777
-    try {
-      fs.writeFileSync(tmp, html.slice(0, start) + '\n' + json + '\n' + html.slice(end), { flag: 'wx', mode: 0o600, flush: true })
-      fs.chmodSync(tmp, mode)
-      if (fs.readFileSync(file, 'utf8') !== html) throw Error('Notebook changed during editing. Reopen it and merge your draft')
-      fs.renameSync(tmp, file)
-    } finally {
-      fs.rmSync(tmp, { force: true })
-    }
-  }
-  return { doc, save }
-}
 
 function find(pages, ref) {
   const exact = pages.find(p => p.id === ref)
@@ -120,52 +95,48 @@ function pick(pages, file, status) {
     status, 'ctrl-n,ctrl-a,ctrl-o')
 }
 
-function edit({ doc, save }, adding, ref, parentId) {
+function edit(notebook, adding, ref, parentId) {
+  const { doc } = notebook
   const parent = parentId ? find(doc.pages, parentId) : null
   const page = adding ? { id: 'p-' + randomUUID(), title: ref || '', icon: '', parent: parent?.id || null, blocks: [] } : find(doc.pages, ref)
-  if ((page.locked && !page.db) || parent?.locked) throw Error('Unlock the page in Offidia first')
-  const db = doc.pages.find(p => p.id === page.parent)?.db
-  const before = JSON.stringify(page)
-  const editor = draft(page, db, doc)
+  const editor = prepare(notebook, page, adding)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'offidia-'))
   const file = path.join(dir, 'page.md')
+  const recovery = path.join(dir, 'recovery.md')
+  const state = path.join(dir, 'session.json')
   let keep = false
   try {
     fs.writeFileSync(file, editor.text, { mode: 0o600 })
     const stamp = fs.statSync(file, { bigint: true }).mtimeNs
     const args = ['-n', '-i', 'NONE', '--cmd', 'set nomodeline']
-    if (page.db) args.push('-M')
+    fs.writeFileSync(state, JSON.stringify({
+      file: notebook.file, version: notebook.version, id: page.id, seed: adding ? page : undefined
+    }), { mode: 0o600 })
+    args.push('-c', 'lua dofile(vim.env.OFFIDIA_LUA)')
     if (adding) args.push('-c', ref ? 'normal! G' : 'normal! 2G$')
-    const result = spawnSync(process.env.OFFIDIA_EDITOR || 'nvim', [...args, '--', file], { stdio: 'inherit' })
+    const result = spawnSync(process.env.OFFIDIA_EDITOR || 'nvim', [...args, '--', file], {
+      stdio: 'inherit',
+      env: { ...process.env, OFFIDIA_NODE: process.execPath, OFFIDIA_SESSION: dir,
+        OFFIDIA_LUA: fileURLToPath(new URL('./editor.lua', import.meta.url)),
+        OFFIDIA_HELPER: fileURLToPath(new URL('./live.js', import.meta.url)) }
+    })
     if (result.error) throw result.error
+    if (fs.existsSync(path.join(dir, 'live'))) {
+      keep = fs.existsSync(recovery)
+      if (keep) throw Error('Uncommitted changes after a failed write')
+      if (result.status !== 0) throw Error('Editor exited. Previous writes remain saved')
+      return JSON.parse(fs.readFileSync(state, 'utf8')).saved ? 'Saved' : 'No changes'
+    }
+    // Editors that ignore Neovim startup commands still commit once on exit.
     const input = fs.readFileSync(file, 'utf8')
     keep = input !== editor.text || (adding && fs.statSync(file, { bigint: true }).mtimeNs !== stamp)
     if (result.status !== 0) throw Error('Editor exited without committing')
     if (!keep) return 'No changes'
-    editor.apply(input)
-    if (!adding && before === JSON.stringify(page)) {
-      keep = false
-      return 'No changes'
-    }
-    page.updated = doc.modified = new Date().toISOString()
-    if (adding) {
-      page.created = page.updated
-      if (db) {
-        page.props ??= {}
-        for (const p of db.props.filter(p => p.type === 'unique_id')) {
-          let next = p.next || 1
-          for (const row of doc.pages) if (row.parent === page.parent && row.props?.[p.id] >= next) next = row.props[p.id] + 1
-          page.props[p.id] = next
-          p.next = next + 1
-        }
-      }
-      doc.pages.push(page)
-    }
-    save()
+    const written = editor.write(input)
     keep = false
-    return 'Saved ' + printable(page.id)
+    return written ? 'Saved ' + printable(page.id) : 'No changes'
   } finally {
-    if (keep) console.error('Draft kept at ' + file)
+    if (keep) console.error('Draft kept at ' + (fs.existsSync(recovery) ? recovery : file))
     else fs.rmSync(dir, { recursive: true, force: true })
   }
 }
