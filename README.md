@@ -228,6 +228,10 @@ to edit a page as Markdown, and use `:w` to save to the local HTML notebook with
 Edit table cells directly or press `gf` on a database row to open its page. Save and press Backspace
 to return. In the picker, press Ctrl-N to create a page or Ctrl-A to add a child.
 
+The [Neovim plugin](cli/README.md#use-offidia-inside-neovim) opens the picker in a floating
+window. Each note gets its own buffer, with Ctrl-O and Ctrl-I navigation and automatic refresh
+when the file changes externally.
+
 ### Let other tools edit the file
 
 Because the document is JSON inside the file, anything that can write a file can update your notes.

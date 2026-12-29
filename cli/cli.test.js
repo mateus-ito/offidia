@@ -142,6 +142,7 @@ function library(t) {
   fs.writeFileSync(path.join(home, 'xdg-user-dir'), '#!/bin/sh\necho "$HOME/Documents"\n', { mode: 0o700 })
   fs.writeFileSync(path.join(home, 'fzf'), `#!/bin/sh
 rows=$(cat)
+echo "$*" >> "$HOME/args"
 case "$*" in
   *"Find page"*)
     echo "$rows" >> "$HOME/seen"
@@ -158,9 +159,9 @@ esac
     fs.writeFileSync(file, prefix + JSON.stringify({ format: 'offidia/notes', version: 1, pages: [{ ...page, title: name }] }) + suffix)
     return file
   }
-  function run(args, pick = '') {
+  function run(args, pick = '', env = {}) {
     return spawnSync(process.execPath, ['offidia.js', ...args], {
-      encoding: 'utf8', timeout: 5000, env: { ...process.env, HOME: home, OFFIDIA_FILE: '', PICK: pick,
+      encoding: 'utf8', timeout: 5000, env: { ...process.env, HOME: home, OFFIDIA_FILE: '', PICK: pick, ...env,
         XDG_CONFIG_HOME: path.join(home, '.config'), PATH: home + path.delimiter + process.env.PATH }
     })
   }
@@ -393,4 +394,84 @@ test('Neovim adds just once and rejects a concurrent writer on a later save', t 
   assert.equal(run.result.status, 1)
   assert.match(run.result.stderr, /Uncommitted changes/)
   assert.match(fs.readFileSync(run.result.stderr.match(/Draft kept at (.*)/)[1], 'utf8'), /Third write/)
+})
+
+test('Neovim plugin picks, jumps between buffers, refreshes and detects conflicts', t => {
+  for (const cmd of ['nvim', 'fzf']) {
+    if (spawnSync(cmd, ['--version']).error) return t.skip(cmd + ' unavailable')
+  }
+  const result = spawnSync('nvim', ['--clean', '--headless', '--cmd', 'set rtp+=.', '-l', 'plugin-test.lua'],
+    { encoding: 'utf8', timeout: 20000 })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('both pickers use the terminal palette and respect NO_COLOR', t => {
+  for (const NO_COLOR of ['', '1']) {
+    const { run, add, home } = library(t)
+    add('One.html')
+    add('Two.html')
+    const result = run([], 'One', { NO_COLOR })
+    assert.equal(result.status, 0, result.stderr)
+    const args = fs.readFileSync(path.join(home, 'args'), 'utf8').trim().split('\n')
+    assert.ok(args.some(line => line.includes('Find notebook')))
+    assert.ok(args.some(line => line.includes('Find page')))
+    for (const line of args) {
+      assert.match(line, NO_COLOR ? /--no-color/ : /--color=base16,.*bg\+:8,fg\+:-1:regular:strip:bold/)
+      for (const [, index] of line.matchAll(/(?:,|=)[a-z+-]+:(\d+)/g)) assert.ok(Number(index) < 16)
+      assert.doesNotMatch(line, /:reverse\b(?=[:,]|$)|#[a-f0-9]{6}/i)
+    }
+    const rows = fs.readFileSync(path.join(home, 'seen'), 'utf8')
+    assert.doesNotMatch(rows, NO_COLOR ? /\x1b/ : /\x1b\[(?:38|48);/)
+  }
+})
+
+test('blank writes retain page metadata and protected content, and reject malformed frontmatter', t => {
+  const row = { ...page, icon: '🌲', tags: ['keep'], props: { hours: 4 } }
+  const { run, doc } = fixture(t, { pages: [row] })
+  const result = run(['edit', 'p1'], "fs.writeFileSync(file, '   ')")
+  assert.equal(result.status, 0, result.stderr)
+  const { updated, ...rest } = doc().pages[0]
+  assert.ok(updated)
+  assert.deepEqual(rest, { ...row, blocks: [page.blocks[1]] })
+  assert.equal(run(['edit', 'p1'], "fs.writeFileSync(file, '---\\nbroken')").status, 1)
+})
+
+test('standalone Neovim restores frontmatter, inserts a fuzzy page link and saves quietly', t => {
+  const run = neovim(t, ['add', 'New page'], {}, `
+    vim.notify = function(msg) error('unexpected notification: ' .. msg) end
+    vim.cmd('%delete _')
+    vim.cmd.write()
+    assert(vim.fn.getline(2) == 'title: New page')
+    assert(disk():find('New page'))
+    vim.api.nvim_feedkeys(vim.keycode("GASee [[Nts<CR>.<Esc>"), "mx", false)
+    assert(vim.fn.getline('$') == "See [Notes](#p/p1).", vim.fn.getline('$'))
+    vim.cmd.write()
+  `)
+  if (!run) return
+  assert.equal(run.result.status, 0, run.result.stderr)
+  assert.equal(run.result.stdout, '')
+  assert.equal(run.doc().pages[1].blocks[0].html, 'See <a href="#p/p1">Notes</a>.')
+})
+
+test('icon completion reads the browser catalogs and replaces only the frontmatter icon', t => {
+  const { file } = fixture(t)
+  const app = ['emoji.js', 'icon-pack-data.js'].map(name =>
+    fs.readFileSync(new URL('../src/js/' + name, import.meta.url), 'utf8')).join('\n')
+  fs.appendFileSync(file, app)
+  const result = spawnSync(process.execPath, ['offidia.js', 'nvim'], {
+    encoding: 'utf8', input: JSON.stringify({ file, icons: true })
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const items = JSON.parse(result.stdout)
+  assert.ok(items.some(item => item.path.includes('launch') && JSON.parse(item.value) === '🚀'))
+  assert.ok(items.some(item => item.path.includes('Lucide') && JSON.parse(item.value) === 'icon:book-open'))
+
+  const run = neovim(t, ['edit', 'p1'], { emojis: [{ name: 'planet', src: 'asset:planet' }] }, `
+    vim.api.nvim_feedkeys(vim.keycode("3GA[[plnt<CR><Esc>"), "mx", false)
+    vim.cmd.write()
+    assert(disk():find('"icon":"asset:planet"'))
+  `)
+  if (!run) return
+  assert.equal(run.result.status, 0, run.result.stderr)
+  assert.deepEqual(run.doc().pages[0].blocks, page.blocks)
 })

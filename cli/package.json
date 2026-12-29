@@ -24,6 +24,8 @@
     "notebook.js",
     "live.js",
     "editor.lua",
+    "buffers.js",
+    "lua",
     "markdown.js",
     "database.js",
     "page.js",

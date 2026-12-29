@@ -68,6 +68,7 @@ export function choose(switching, open) {
     const display = folder.startsWith(os.homedir() + path.sep) ? '~' + folder.slice(os.homedir().length) : folder
     const choice = picker(rows, 'Notebooks', 'Find notebook', 'Enter  open     Esc  cancel', printable(display))
     if (!choice) return
+    if (choice.key === 'f12') return { refresh: choice.query }
     name = files[choice.index]
   }
   const file = path.join(folder, name)
@@ -76,16 +77,32 @@ export function choose(switching, open) {
   return { file, notebook }
 }
 
+// Let the terminal (including Neovim's terminal buffer) resolve its own palette.
+const colors = process.env.NO_COLOR ? '--no-color' : [
+  '--color=base16', 'fg:-1', 'bg:-1', 'gutter:-1', 'border:-1:dim', 'info:-1:dim', 'footer:-1',
+  'label:cyan', 'prompt:cyan:bold', 'pointer:cyan:bold', 'header:green', 'hl:yellow:bold',
+  'bg+:8', 'fg+:-1:regular:strip:bold', 'hl+:-1:regular:bold:underline'
+].join(',')
+
+let initialQuery = process.env.OFFIDIA_PICKER_QUERY
+
 export function picker(rows, label, prompt, footer, header, keys) {
   const args = [
     '--layout=reverse', '--delimiter=\t', '--with-nth=2', '--highlight-line', '--no-multi', '--ansi',
     '--border=rounded', '--border-label= Offidia  /  ' + label + ' ', '--border-label-pos=3',
     '--padding=1,2', '--prompt=' + prompt + '  › ', '--pointer=▸', '--info=inline-right',
-    '--color=border:60,label:117,prompt:117,pointer:117,hl:215,hl+:215,bg+:#253653,fg+:255,footer:146,header:108,info:103',
+    colors,
     '--footer=' + footer, '--footer-border=top'
   ]
   if (header) args.push('--header=' + header)
-  if (keys) args.push('--bind=tab:change-with-nth(2..|2)', '--print-query', '--expect=' + keys)
+  if (keys) args.push('--bind=tab:change-with-nth(2..|2)')
+  // The plugin sends F12 to collect the full query before rebuilding its terminal.
+  if (initialQuery !== undefined) {
+    keys = keys ? keys + ',f12' : 'f12'
+    args.push('--query=' + initialQuery)
+    initialQuery = ''
+  }
+  if (keys) args.push('--print-query', '--expect=' + keys)
   const result = spawnSync('fzf', args, {
     input: rows.map((row, i) => i + '\t' + row).join('\n'), encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'],
     env: { ...process.env, FZF_DEFAULT_OPTS: '', FZF_DEFAULT_OPTS_FILE: '' }

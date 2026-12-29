@@ -30,7 +30,7 @@ export function open(file) {
       fs.rmSync(tmp, { force: true })
     }
   }
-  return { doc, save, file, version: revision(html) }
+  return { doc, save, file, version: revision(html), appSource: () => html.slice(end) }
 }
 
 export function prepare(notebook, page, adding = false) {
@@ -61,7 +61,7 @@ export function prepare(notebook, page, adding = false) {
       doc.pages.push(page)
     }
     // Recompute linked filters and repeated columns before committing a table edit.
-    const text = rows.length ? draft(page, db, doc).text : input
+    const text = rows.length || !input.trim() ? draft(page, db, doc).text : input
     return { version: save(), text }
   }
   return { text: editor.text, write }

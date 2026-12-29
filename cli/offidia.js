@@ -5,6 +5,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
+import { bufferRequest } from './buffers.js'
 import { open, prepare } from './notebook.js'
 import { fileURLToPath } from 'node:url'
 import { choose, folder, picker, printable } from './notebooks.js'
@@ -32,12 +33,17 @@ function main() {
   const [command, ref] = positionals
   if (values.help) return console.log(usage)
   if (values.switch && values.file !== undefined) throw Error(usage)
+  if (command === 'nvim') {
+    const request = JSON.parse(fs.readFileSync(0, 'utf8'))
+    return process.stdout.write(JSON.stringify(bufferRequest(request)))
+  }
+  const picking = command === 'pick' && ref
   if (command === 'folder') {
     if (positionals.length > 2 || values.file || values.switch || values.parent) throw Error(usage)
     return console.log(printable(folder(ref)))
   }
-  if (![undefined, 'list', 'edit', 'add'].includes(command) || positionals.length > 2 ||
-      (command === 'list' && ref !== undefined) || (command === 'edit' && !ref) ||
+  if (![undefined, 'list', 'edit', 'add', 'pick'].includes(command) || positionals.length > 2 ||
+      (command === 'list' && ref !== undefined) || (['edit', 'pick'].includes(command) && !ref) ||
       (command !== 'add' && values.parent !== undefined)) throw Error(usage)
 
   const explicit = values.file || (!values.switch && process.env.OFFIDIA_FILE)
@@ -48,14 +54,17 @@ function main() {
     for (const p of current.notebook.doc.pages) console.log(printable(p.id) + '\t' + printable(p.title || '(untitled)'))
     return
   }
-  if (command) return console.log(edit(current.notebook, command === 'add', ref, values.parent))
+  if (command && !picking) return edit(current.notebook, command === 'add', ref, values.parent)
 
+  const respond = item => fs.writeFileSync(ref, JSON.stringify(item), { flag: 'wx', mode: 0o600 })
   let status = ''
   while (true) {
+    if (picking && current.refresh !== undefined) return respond(current)
     const { notebook } = current
     const choice = pick(notebook.doc.pages, path.basename(current.file), status)
     if (!choice) return
     const { key, query, index } = choice
+    if (picking && key === 'f12') return respond({ file: current.file, refresh: query })
     const selected = notebook.doc.pages[index]
     if (key === 'ctrl-o') {
       try {
@@ -67,6 +76,12 @@ function main() {
     if (key !== 'ctrl-n' && (!selected || (selected.locked && (!selected.db || key === 'ctrl-a')))) {
       status = !selected ? 'Select a page first' : 'Page locked'
       continue
+    }
+    if (picking) {
+      const adding = key === 'ctrl-n' || key === 'ctrl-a'
+      const selection = { file: notebook.file, id: adding ? 'p-' + randomUUID() : selected.id }
+      if (adding) selection.seed = { title: key === 'ctrl-n' ? query : '', parent: key === 'ctrl-a' ? selected.id : null }
+      return respond(selection)
     }
     if (key === 'ctrl-n') status = edit(notebook, true, query)
     else if (key === 'ctrl-a') status = edit(notebook, true, '', selected.id)
@@ -87,8 +102,9 @@ function pick(pages, file, status) {
     const kind = page.locked ? ' [locked]' : page.db ? ' [database]' : ''
     const title = names.pop()
     const parent = names.length ? names.join(' / ') + ' / ' : ''
-    const dim = text => '\x1b[38;5;146m' + printable(text) + '\x1b[0m'
-    return dim(parent) + printable(title + kind) + '\x1b[38;5;109m' + printable(tags) + '\x1b[0m' + '\t' + dim(page.id)
+    if (process.env.NO_COLOR) return printable(parent + title + kind + tags) + '\t' + printable(page.id)
+    const dim = text => '\x1b[2m' + printable(text) + '\x1b[0m'
+    return dim(parent) + printable(title + kind) + '\x1b[36m' + printable(tags) + '\x1b[0m' + '\t' + dim(page.id)
   })
   return picker(rows, printable(file), 'Find page',
     'Enter edit   Ctrl-N new   Ctrl-A child   Ctrl-O notebooks   Tab IDs   Esc quit',
@@ -125,16 +141,15 @@ function edit(notebook, adding, ref, parentId) {
       keep = fs.existsSync(recovery)
       if (keep) throw Error('Uncommitted changes after a failed write')
       if (result.status !== 0) throw Error('Editor exited. Previous writes remain saved')
-      return JSON.parse(fs.readFileSync(state, 'utf8')).saved ? 'Saved' : 'No changes'
+      return
     }
     // Editors that ignore Neovim startup commands still commit once on exit.
     const input = fs.readFileSync(file, 'utf8')
     keep = input !== editor.text || (adding && fs.statSync(file, { bigint: true }).mtimeNs !== stamp)
     if (result.status !== 0) throw Error('Editor exited without committing')
-    if (!keep) return 'No changes'
-    const written = editor.write(input)
+    if (!keep) return
+    editor.write(input)
     keep = false
-    return written ? 'Saved ' + printable(page.id) : 'No changes'
   } finally {
     if (keep) console.error('Draft kept at ' + (fs.existsSync(recovery) ? recovery : file))
     else fs.rmSync(dir, { recursive: true, force: true })

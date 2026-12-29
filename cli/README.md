@@ -22,6 +22,53 @@ To see changes live, open the HTML in Chrome or Edge, click **Edit**, and select
 file. A visible, connected tab checks the file about once a second. A view-only tab needs
 a refresh. Finish any pending browser edits before opening the Neovim draft.
 
+## Use Offidia inside Neovim
+
+The optional plugin runs the picker in a floating terminal and opens each page in its own
+Markdown buffer. Install the CLI as above. For a user-local install on macOS or Linux, run
+`npm install --global --prefix ~/.local --install-links ./cli` from the repository root.
+Then add this to your Neovim configuration (adjust the prefix for other installs).
+
+```lua
+local prefix = vim.fn.expand("~/.local")
+vim.opt.runtimepath:prepend(prefix .. "/lib/node_modules/offidia-cli")
+require("offidia").setup({ cli = prefix .. "/bin/offidia", key = "<leader>on" })
+```
+
+Use `key = false` to define your own mapping. Restart Neovim, then press **Leader o n** or
+run `:Offidia`. Use `:Offidia!` to choose another notebook. The picker uses the CLI folder,
+last notebook, and new-page shortcuts. Click an internal link or use `gf` or Enter. Jump
+back with Ctrl-O and forward with Ctrl-I. The plugin reuses open buffers, including their
+unsaved edits. Use `:w` to save the current buffer. The standalone CLI shortcuts below
+apply when launching Neovim from the shell.
+
+The plugin checks each open notebook roughly every second. Clean buffers refresh when
+the file changes. To sync from Chrome or Edge, connect the same file in Edit mode.
+A change to an unrelated page can coexist with your edits. If the same page or its
+displayed data changes, the plugin preserves unsaved text and blocks stale writes.
+
+- Run `:OffidiaDiff` to compare the current buffer with a read-only copy from disk.
+- Merge the changes you want into your buffer. Run `:OffidiaResolve` there to save against
+  the version you reviewed. If it has changed again, compare again.
+- To discard local edits instead, run `:OffidiaReload!`. Close the comparison split with `:q`.
+
+## Picker colors
+
+Both pickers inherit the terminal foreground, background and ANSI palette. The current row
+uses the terminal’s muted gray (ANSI color 8) and bold text. Inside Neovim the palette comes from its embedded
+terminal, which your colorscheme can customize. Set `NO_COLOR=1` for monochrome.
+
+The CLI sends palette indices, so an open picker follows changes if the terminal repaints
+existing cells. In true-color Neovim, the embedded terminal reads the palette when it
+starts. The plugin restarts the picker on `ColorScheme`, retaining the search query.
+The highlighted result may reset. Press F12 in the plugin picker to refresh manually
+after editing Neovim's terminal palette. Changing only the outer terminal theme may
+not update Neovim's own colorscheme.
+
+To check, filter the picker, switch Neovim colorschemes (for example, from another
+window), and verify the search remains filtered. The selection uses `g:terminal_color_8`
+when defined by the colorscheme.
+
 ## Choose your notebook folder
 
 Run `offidia` from any directory. It searches your system Documents folder (falling back to
@@ -64,6 +111,25 @@ offidia add "Trip plan"
 offidia add "Packing" --parent "Trip plan"
 offidia edit "Packing"
 ```
+
+## Choosing a page icon
+
+Run `:OffidiaIcon` anywhere in a note, or type `[[` on the `icon:` line in Insert mode.
+Search by name or keyword, use the arrow keys or Tab, and press Enter to replace the
+current value. Esc cancels. Select **Remove icon** to clear it. Save with `:w`.
+
+For example, search `launch` for 🚀 or `book-open` for the Lucide icon. Emoji appear as
+characters. Lucide icons and custom images appear by name and render in the browser.
+The picker reads the catalogs bundled in your HTML file and includes custom emoji and
+icons already in use. Older notebooks without the bundled catalogs offer fewer choices.
+
+## Linking pages
+
+In Insert mode type `[[` to search the current notebook by page title or parent path.
+Type a few letters to narrow the results. Use the arrow keys, Tab / Shift-Tab or
+Ctrl-N / Ctrl-P to choose a result. Enter inserts a Markdown link such as
+`[Meeting notes](#p/p-123)` at the cursor. Esc cancels. The link uses the page ID,
+so two pages with the same title can point to different destinations.
 
 ## Editing
 
@@ -127,6 +193,11 @@ Use ISO date strings, YAML lists for multi-select, and `null` to clear a propert
 Other fields stay in the notebook. Creating rows assigns auto IDs but skips browser templates and automations.
 
 ## Saving and recovery
+
+Successful saves are silent. A completely blank buffer restores the page frontmatter,
+including existing properties. It clears editable text and preserves protected blocks
+and tables. A blank database buffer restores its rows. Nonempty notes still require
+valid frontmatter.
 
 Every successful `:w` or `:wq` writes immediately. `:q!` and `:cq` cannot undo earlier writes.
 If validation fails, correct the buffer and retry `:w`. If the notebook changed on disk, the
