@@ -1,0 +1,26 @@
+{
+  "name": "offidia-cli",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "offidia": "./offidia.js"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "diff": "^10.0.1",
+    "markdown-it": "^15.2.2",
+    "turndown": "^7.2.5",
+    "yaml": "^2.9.1"
+  },
+  "files": [
+    "offidia.js",
+    "markdown.js",
+    "page.js"
+  ]
+}

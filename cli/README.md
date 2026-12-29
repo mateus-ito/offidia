@@ -1,0 +1,83 @@
+# Offidia for Neovim
+
+Search a local Offidia notebook, edit one page as Markdown, and return to the picker.
+The HTML file remains the notebook. The CLI creates a private temporary `page.md` for each edit.
+
+## Install and try it
+
+You'll need Node.js 20.19+ with npm, Neovim (`nvim`), and `fzf` on your PATH.
+Run these commands from the repository root to install and build a disposable notebook.
+
+```sh
+npm install --global --install-links ./cli
+demo=$(mktemp -d)
+node tools/build.mjs --out "$demo/offidia.html"
+offidia -f "$demo/offidia.html"
+```
+
+Type `Trip plan`, press **Ctrl-N**, enter insert mode, and write a few lines.
+Use `:wq` to save and return. Search for `Trip plan`, press **Enter**, change a checkbox,
+and save again. Open the demo HTML in a browser to check both edits.
+
+For everyday use, set `OFFIDIA_FILE` in your shell profile. The CLI looks for `offidia.html`
+in the current directory when the variable is unset. The `-f` or `--file` flag takes precedence.
+
+```sh
+export OFFIDIA_FILE="$HOME/Notes/offidia.html"
+offidia
+```
+
+| Picker key | Action |
+| --- | --- |
+| Type | Fuzzy search paths, tags and IDs |
+| Up / Down | Select a result |
+| Enter | Edit the selected page or database row |
+| Ctrl-N | Create a top-level page using the query as its title |
+| Ctrl-A | Create a child of the selection, or a row under a database |
+| Esc | Quit |
+
+Skip the picker with these commands. They work without fzf. Use a page ID when titles repeat.
+
+```sh
+offidia list
+offidia add "Trip plan"
+offidia add "Packing" --parent "Trip plan"
+offidia edit "Packing"
+```
+
+## Editing
+
+```markdown
+---
+title: Packing
+icon: 🎒
+tags: [travel, summer]
+---
+
+## Before leaving
+- [ ] Pack **passport**
+- [x] Check [forecast](https://example.org)
+```
+
+Each nonblank line becomes one block. Use two spaces per indentation level.
+Supported syntax includes headings (levels 1–3), bullets, numbered lists, tasks, quotes,
+dividers, backtick fences, emphasis, strikethrough, inline code and links.
+Keep `<!-- offidia:… -->` comments intact and in order. They stand for blocks such as images,
+tables and rich text that can't be safely converted. Renaming a formatted title makes it plain text.
+
+Database rows also show a YAML `properties` mapping. Use column names and existing option names.
+Text, URL, email, phone, date, number, checkbox, select, status and multi-select are editable.
+Use ISO date strings, YAML lists for multi-select, and `null` to clear a property.
+Other fields stay in the notebook. Creating rows assigns auto IDs but skips browser templates and automations.
+
+## Saving and recovery
+
+The CLI writes the notebook when Neovim exits successfully. `:q!` before writing cancels the edit.
+After `:w`, use `:cq` to abort. A failed save, changed notebook or editor failure leaves a changed
+draft at the printed path. Reopen the page, merge the draft manually and remove it after recovery.
+Only local, unencrypted v1 notebooks are supported. The CLI reads the whole file into memory,
+checks for concurrent changes and replaces it via a temporary file in the same directory.
+Keep a backup and avoid simultaneous saves. CLI edits do not create browser history snapshots.
+
+To run the tests from the repository root, use `npm ci --prefix cli` and `npm test --prefix cli`.
+To uninstall, run `npm uninstall --global offidia-cli`.

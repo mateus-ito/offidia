@@ -221,6 +221,12 @@ Addresses and tokens stay in the browser and are never written into the file.
 
 ![Asking the AI chat to summarize Weekly Sync and move its action items to Launch Plan: it reads both pages, asks before adding a summary callout and three rows, and the new tasks appear in the Launch Plan table](docs/media/ai-chat.gif)
 
+### Edit pages in Neovim
+
+The optional [Offidia CLI](cli/README.md) lets you search page paths and tags with fzf, press Enter
+to edit a page as Markdown, and use `:wq` to return to the picker. Press Ctrl-N to create a page or
+Ctrl-A to add a child. The CLI writes your changes back into the same local HTML notebook.
+
 ### Let other tools edit the file
 
 Because the document is JSON inside the file, anything that can write a file can update your notes.
