@@ -9,6 +9,7 @@ You'll need Node.js 20.19+ with npm, Neovim 0.10+ (`nvim`), and a recent `fzf` (
 Run these commands from the repository root to install and build a disposable notebook.
 
 ```sh
+npm ci --prefix cli
 npm install --global --install-links ./cli
 demo=$(mktemp -d)
 node tools/build.mjs --out "$demo/offidia.html"
@@ -41,6 +42,26 @@ last notebook, and new-page shortcuts. Click an internal link or use `gf` or Ent
 back with Ctrl-O and forward with Ctrl-I. The plugin reuses open buffers, including their
 unsaved edits. Use `:w` to save the current buffer. The standalone CLI shortcuts below
 apply when launching Neovim from the shell.
+
+### Buttons in the plugin
+
+Press **Enter** in Normal mode anywhere on a **▶** line. To run a database property
+button, open the row from the table first. Its buttons appear below the frontmatter.
+Configure buttons in the browser. If you delete, edit, or paste a button line,
+`:w` restores the original buttons and saves your other edits. The plugin tells
+you when it makes a repair. Button examples inside fenced code stay as text.
+
+- Open a page in the current window, a right split (side), or a centered float (center).
+  Use `:close` to dismiss a split or float. External links ask before launching.
+- Insert template blocks, create a child page, add a database row, edit properties, or
+  change icons. A later step can open or edit the row just created.
+- Confirm or cancel prompts. Cancellation discards the whole sequence. Save local
+  edits to affected pages first. Successful changes write directly to the HTML.
+
+The install builds the action engine from this checkout's browser code. It never runs
+notebook scripts or plugin formulas. Browser-local settings (the “me” identity, locale
+and start of week) are unavailable. The plugin rejects “me” filters and uses English and Monday.
+Mirrored synced blocks remain previews. Open their source to run a button.
 
 The plugin checks each open notebook roughly every second. Clean buffers refresh when
 the file changes. To sync from Chrome or Edge, connect the same file in Edit mode.

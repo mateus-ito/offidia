@@ -10,6 +10,8 @@
     "node": ">=20.19.0"
   },
   "scripts": {
+    "prepare": "node build-buttons.js",
+    "pretest": "node build-buttons.js",
     "test": "node --test"
   },
   "dependencies": {
@@ -25,10 +27,16 @@
     "live.js",
     "editor.lua",
     "buffers.js",
+    "buttons.js",
+    "button-runtime.js",
     "lua",
     "markdown.js",
     "database.js",
     "page.js",
     "notebooks.js"
-  ]
+  ],
+  "devDependencies": {
+    "acorn": "^8.19.2",
+    "eslint-scope": "^8.4.0"
+  }
 }

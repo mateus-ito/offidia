@@ -15,6 +15,19 @@ local function disk()
     }) .. "</script>",
   }, file)
 end
+for _, how in ipairs({ "side", "center", "full" }) do
+  table.insert(pages[1].blocks, {
+    id = how,
+    type = "button",
+    label = "Open",
+    actions = { { type = "open", target = "page", page = "p2", how = how } },
+  })
+end
+table.insert(pages[1].blocks, {
+  id = "icon",
+  type = "button",
+  actions = { { type = "icon", icon = "📎" } },
+})
 disk()
 vim.env.OFFIDIA_FILE = file
 vim.api.nvim_feedkeys(vim.keycode("<leader>on"), "mx", false)
@@ -52,6 +65,47 @@ vim.cmd('execute "normal! \\<C-o>"')
 assert(vim.api.nvim_get_current_buf() == a, "back")
 vim.api.nvim_feedkeys(vim.keycode("<C-i>"), "nx", false)
 assert(vim.api.nvim_get_current_buf() == b, "forward")
+vim.cmd("buffer " .. a)
+local function press(line)
+  vim.api.nvim_win_set_cursor(0, { line, 0 })
+  vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+end
+local warnings = {}
+local original_notify = vim.notify
+vim.notify = function(message)
+  table.insert(warnings, message)
+end
+local button = vim.fn.getline(8)
+vim.cmd("8delete _")
+vim.fn.append("$", "Keep this edit")
+vim.cmd.write()
+assert(vim.fn.getline(8) == button and vim.fn.getline("$") == "Keep this edit")
+assert(not vim.bo.modified and table.concat(vim.fn.readfile(file)):find("Keep this edit"))
+vim.fn.append("$", button)
+vim.cmd.write()
+assert(vim.fn.getline("$") == "Keep this edit" and not vim.bo.modified)
+assert(#warnings == 2 and warnings[1]:find("editing buttons"))
+-- A second validation failure must leave the corrected text editable.
+vim.cmd("8delete _")
+vim.fn.append("$", { "Retry this edit", "```" })
+assert(not pcall(vim.cmd.write))
+assert(vim.bo.modified and vim.fn.getline(8) == button)
+assert(vim.fn.getline("$") == "```" and not table.concat(vim.fn.readfile(file)):find("Retry this edit"))
+vim.cmd("$delete _")
+vim.cmd.write()
+assert(not vim.bo.modified and table.concat(vim.fn.readfile(file)):find("Retry this edit"))
+assert(#warnings == 2, "retry should not repeat the button warning")
+vim.notify = original_notify
+press(8)
+assert(vim.api.nvim_get_current_buf() == b and vim.fn.winnr("$") == 2, "side split")
+vim.cmd.close()
+press(9)
+assert(vim.api.nvim_get_current_buf() == b and vim.api.nvim_win_get_config(0).relative == "editor", "float")
+vim.cmd.close()
+press(11)
+assert(vim.fn.getline(3) == "icon: 📎", "action refresh")
+press(10)
+assert(vim.api.nvim_get_current_buf() == b and vim.fn.winnr("$") == 1, "full page")
 local notices = {}
 vim.notify = function(msg)
   table.insert(notices, msg)

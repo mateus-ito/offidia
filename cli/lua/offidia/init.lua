@@ -39,9 +39,8 @@ local function lines(text)
   return vim.split(text:gsub("\n$", ""), "\n", { plain = true })
 end
 
-local function install(buf, data)
-  local note = notes[buf]
-  local content = lines(data.text)
+local function replace_text(buf, text)
+  local content = lines(text)
   if not vim.deep_equal(content, api.nvim_buf_get_lines(buf, 0, -1, false)) then
     local views = {}
     for _, win in ipairs(vim.fn.win_findbuf(buf)) do
@@ -53,6 +52,15 @@ local function install(buf, data)
         vim.fn.winrestview(view)
       end)
     end
+  end
+end
+
+local function install(buf, data)
+  replace_text(buf, data.text)
+  local note = notes[buf]
+  note.buttons = {}
+  for _, button in ipairs(data.buttons or {}) do
+    note.buttons[button.line] = true
   end
   note.version, note.conflict, note.reviewed = data.version, nil, nil
   vim.bo[buf].modified = false
@@ -118,11 +126,82 @@ local function follow(mouse)
   end
 end
 
-function M.open(file, id, seed)
+local function show(buf, how)
+  if how == "side" then
+    api.nvim_open_win(buf, true, { split = "right", win = 0 })
+  elseif how == "center" then
+    local w, h = math.floor(vim.o.columns * 0.8), math.floor(vim.o.lines * 0.8)
+    api.nvim_open_win(buf, true, {
+      relative = "editor",
+      width = w,
+      height = h,
+      row = math.floor((vim.o.lines - h) / 2) - 1,
+      col = math.floor((vim.o.columns - w) / 2) - 1,
+      border = "rounded",
+    })
+  else
+    vim.cmd("hide buffer " .. buf)
+  end
+end
+
+local function press(buf)
+  local note = notes[buf]
+  local line = api.nvim_win_get_cursor(0)[1]
+  if not note.buttons[line] and not api.nvim_get_current_line():find("^▶ ") then
+    return follow(false)
+  end
+  if vim.bo[buf].modified or note.seed then
+    return notify("Save this page before running a button")
+  end
+  if not note.buttons[line] then
+    return
+  end
+  local action = { line = line, approved = 0, dirty = {} }
+  for other, item in pairs(notes) do
+    if item.file == note.file and vim.bo[other].modified then
+      table.insert(action.dirty, item.id)
+    end
+  end
+  local result
+  repeat
+    result = request(note.file, { { id = note.id, base = note.version, button = action } })
+    if result.prompt then
+      local p = result.prompt
+      local labels = p.cancel:gsub("%c", " ") .. "\n" .. p.ok:gsub("%c", " ")
+      labels = labels:gsub("&", "&&")
+      if vim.fn.confirm(p.body, labels, 1) ~= 2 then
+        return
+      end
+      action.revision = result.revision
+      action.approved = action.approved + 1
+    end
+  until not result.prompt
+  if result.buffer then
+    install(buf, result.buffer)
+    stamps[note.file] = nil
+    refresh()
+  end
+  if result.skipped > 0 then
+    notify(result.skipped .. " empty or unavailable button step(s) skipped")
+  end
+  for _, url in ipairs(result.urls) do
+    if vim.fn.confirm("Open external link?\n" .. url, "&Cancel\n&Open", 1) == 2 then
+      local _, err = vim.ui.open(url)
+      if err then
+        notify(err)
+      end
+    end
+  end
+  if type(result.open) == "table" then
+    M.open(note.file, result.open.id, nil, result.open.how)
+  end
+end
+
+function M.open(file, id, seed, how)
   file = vim.uv.fs_realpath(file) or file
   for buf, note in pairs(notes) do
     if note.file == file and note.id == id then
-      vim.cmd("hide buffer " .. buf)
+      show(buf, how)
       refresh()
       return
     end
@@ -150,8 +229,17 @@ function M.open(file, id, seed)
     callback = function()
       local input = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
       local result = request(file, { { id = id, seed = note.seed, base = note.version, input = input } })
+      local message = "Neovim doesn't support editing buttons yet. Original buttons restored."
+      if result.saveError then
+        replace_text(buf, result.corrected)
+        vim.bo[buf].modified = true
+        error("Offidia: " .. message .. " Still unsaved. " .. result.saveError, 0)
+      end
       note.seed = nil
       install(buf, result)
+      if result.repaired then
+        notify(message .. " Other edits saved.")
+      end
       stamps[file] = nil
       refresh()
     end,
@@ -204,18 +292,22 @@ function M.open(file, id, seed)
       error(err, 0)
     end
   end, {})
-  for _, key in ipairs({ "gf", "<CR>" }) do
-    vim.keymap.set("n", key, function()
-      follow(false)
-    end, { buffer = buf, desc = "Open Offidia link" })
-  end
+  vim.keymap.set("n", "gf", function()
+    follow(false)
+  end, { buffer = buf, desc = "Open Offidia link" })
+  vim.keymap.set("n", "<CR>", function()
+    local ok, err = pcall(press, buf)
+    if not ok then
+      notify(tostring(err))
+    end
+  end, { buffer = buf, desc = "Run Offidia button or open link" })
   vim.keymap.set("n", "<LeftMouse>", function()
     return "<LeftMouse><Cmd>lua require('offidia').click()<CR>"
   end, { buffer = buf, expr = true })
   if not timer then
     timer = vim.fn.timer_start(1000, refresh, { ["repeat"] = -1 })
   end
-  vim.cmd("hide buffer " .. buf)
+  show(buf, how)
   if seed and seed.title == "" then
     api.nvim_win_set_cursor(0, { 2, 0 })
   end
