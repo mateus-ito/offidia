@@ -176,7 +176,7 @@ test('Documents discovery ignores unrelated HTML and handles a folder change', t
   const other = path.join(home, 'My notebooks')
   fs.mkdirSync(other)
   add('Other.htm', other)
-  assert.equal(run(['folder', other]).stdout.trim(), other)
+  assert.equal(run(['folder', other]).stdout.trim(), fs.realpathSync(other))
   assert.match(run(['list']).stdout, /Other.htm/)
 })
 
