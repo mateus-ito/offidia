@@ -30,7 +30,7 @@ export function open(file) {
       fs.rmSync(tmp, { force: true })
     }
   }
-  return { doc, save, file, version: revision(html) }
+  return { doc, save, file, version: revision(html), appSource: () => html.slice(end) }
 }
 
 export function prepare(notebook, page, adding = false) {

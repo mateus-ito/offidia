@@ -31,12 +31,34 @@ function linkTargets(pages) {
     }
     const label = names[0].replace(/[\\[\]*_`<>~]/g, '\\$&')
     const id = encodeURIComponent(page.id).replaceAll('(', '%28').replaceAll(')', '%29')
-    return { path: names.reverse().join(' / '), link: '[' + label + '](#p/' + id + ')' }
+    return { path: names.reverse().join(' / '), value: '[' + label + '](#p/' + id + ')' }
   })
 }
 
-export function bufferRequest({ file, pages, links }) {
+// Match the catalog shipped in this notebook. Never execute notebook scripts.
+function iconTargets(book) {
+  const source = book.appSource()
+  const items = new Map()
+  const add = (value, label) => {
+    if (typeof value === 'string' && !items.has(value))
+      items.set(value, { path: label.replace(/\s+/g, ' ').trim(), value: JSON.stringify(value) })
+  }
+  add('', 'Remove icon')
+  for (const emoji of book.doc.emojis || []) add(emoji.src, emoji.name + ' · custom')
+  const data = source.match(/const EMOJI_DATA\s*=\s*\[([\s\S]*?)\r?\n\]/)?.[1] || ''
+  for (const [, symbol, words, category] of data.matchAll(/\['([^']+)',\s*'([^']+)',\s*'([^']+)'\]/g))
+    add(symbol, symbol + '  ' + words + ' · ' + category)
+  const names = source.match(/const PAGE_ICON_NAMES\s*=\s*`([\sa-z0-9-]+)`/)?.[1] || ''
+  for (const name of names.trim().split(/\s+/)) if (name) add('icon:' + name, name + ' · Lucide')
+  for (const page of book.doc.pages) {
+    if (page.icon && !page.icon.startsWith('data:')) add(page.icon, page.icon + ' · ' + page.title)
+  }
+  return [...items.values()]
+}
+
+export function bufferRequest({ file, pages, links, icons }) {
   const book = open(file)
+  if (icons) return iconTargets(book)
   if (links) return linkTargets(book.doc.pages)
   if (!pages.length || (pages.length > 1 && pages.some(p => p.input !== undefined)))
     throw Error('Write one page at a time')

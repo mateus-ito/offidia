@@ -3,7 +3,7 @@ local api = vim.api
 local ns = api.nvim_create_namespace("offidia-links")
 
 -- Keep the query in its own input buffer so typing never edits the source note.
-local function choose(buf, targets)
+local function choose(buf, targets, icon_row)
   local origin = api.nvim_get_current_win()
   local row, col = unpack(api.nvim_win_get_cursor(origin))
   local tick = api.nvim_buf_get_changedtick(buf)
@@ -20,7 +20,7 @@ local function choose(buf, targets)
     height = limit + 1,
     style = "minimal",
     border = "rounded",
-    title = " Link page ",
+    title = icon_row and " Page icon " or " Link page ",
     title_pos = "left",
   })
   vim.wo[win].wrap = false
@@ -44,7 +44,7 @@ local function choose(buf, targets)
       rows[#rows + 1] = { { (i == index and "▸ " or "  ") .. path, i == index and "PmenuSel" or "Pmenu" } }
     end
     if #rows == 0 then
-      rows[1] = { { "  No matching pages", "Comment" } }
+      rows[1] = { { "  No matches", "Comment" } }
     end
     api.nvim_buf_set_extmark(input, ns, 0, 0, { id = 1, virt_lines = rows })
     return matches[index]
@@ -60,11 +60,17 @@ local function choose(buf, targets)
     end
     api.nvim_set_current_win(origin)
     if tick ~= api.nvim_buf_get_changedtick(buf) then
-      return vim.notify("Note changed while choosing a link. Try again.", vim.log.levels.WARN)
+      return vim.notify("Note changed while choosing an item. Try again.", vim.log.levels.WARN)
     end
-    if item then
-      api.nvim_buf_set_text(buf, row - 1, col, row - 1, col, { item.link })
-      col = col + #item.link
+    if item and icon_row then
+      local line = "icon: " .. item.value
+      api.nvim_buf_set_lines(buf, icon_row - 1, icon_row, false, { line })
+      if row == icon_row then
+        col = #line
+      end
+    elseif item then
+      api.nvim_buf_set_text(buf, row - 1, col, row - 1, col, { item.value })
+      col = col + #item.value
     end
     api.nvim_win_set_cursor(origin, { row, col })
   end
@@ -94,15 +100,43 @@ local function choose(buf, targets)
   update()
 end
 
+local function icon_field(buf)
+  if api.nvim_buf_get_lines(buf, 0, 1, false)[1] ~= "---" then
+    return
+  end
+  for i, line in ipairs(api.nvim_buf_get_lines(buf, 1, -1, false)) do
+    if line == "---" then
+      return
+    end
+    if line:match("^icon:") then
+      return i + 1
+    end
+  end
+end
+
 function M.attach(buf, command, file)
-  vim.keymap.set("i", "[[", function()
-    local result =
-      vim.system(command, { text = true, stdin = vim.json.encode({ file = file, links = true }) }):wait()
+  local function complete(icon_row)
+    local query = { file = file, icons = icon_row ~= nil, links = icon_row == nil }
+    local result = vim.system(command, { text = true, stdin = vim.json.encode(query) }):wait()
     if result.code ~= 0 then
       return vim.notify(vim.trim(result.stderr), vim.log.levels.ERROR)
     end
-    choose(buf, vim.json.decode(result.stdout))
-  end, { buffer = buf, desc = "Insert Offidia page link" })
+    choose(buf, vim.json.decode(result.stdout), icon_row)
+  end
+  vim.keymap.set("i", "[[", function()
+    local row = api.nvim_win_get_cursor(0)[1]
+    complete(row == icon_field(buf) and row or nil)
+  end, { buffer = buf, desc = "Choose an Offidia icon or page link" })
+  api.nvim_buf_create_user_command(buf, "OffidiaIcon", function()
+    local row = icon_field(buf)
+    if not row then
+      return vim.notify("This buffer has no icon field", vim.log.levels.WARN)
+    end
+    complete(row)
+    if api.nvim_get_current_buf() ~= buf then
+      vim.cmd("startinsert")
+    end
+  end, {})
 end
 
 return M

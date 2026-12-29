@@ -112,6 +112,17 @@ offidia add "Packing" --parent "Trip plan"
 offidia edit "Packing"
 ```
 
+## Choosing a page icon
+
+Run `:OffidiaIcon` anywhere in a note, or type `[[` on the `icon:` line in Insert mode.
+Search by name or keyword, use the arrow keys or Tab, and press Enter to replace the
+current value. Esc cancels. Select **Remove icon** to clear it. Save with `:w`.
+
+For example, search `launch` for 🚀 or `book-open` for the Lucide icon. Emoji appear as
+characters. Lucide icons and custom images appear by name and render in the browser.
+The picker reads the catalogs bundled in your HTML file and includes custom emoji and
+icons already in use. Older notebooks without the bundled catalogs offer fewer choices.
+
 ## Linking pages
 
 In Insert mode type `[[` to search the current notebook by page title or parent path.

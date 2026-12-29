@@ -452,3 +452,26 @@ test('standalone Neovim restores frontmatter, inserts a fuzzy page link and save
   assert.equal(run.result.stdout, '')
   assert.equal(run.doc().pages[1].blocks[0].html, 'See <a href="#p/p1">Notes</a>.')
 })
+
+test('icon completion reads the browser catalogs and replaces only the frontmatter icon', t => {
+  const { file } = fixture(t)
+  const app = ['emoji.js', 'icon-pack-data.js'].map(name =>
+    fs.readFileSync(new URL('../src/js/' + name, import.meta.url), 'utf8')).join('\n')
+  fs.appendFileSync(file, app)
+  const result = spawnSync(process.execPath, ['offidia.js', 'nvim'], {
+    encoding: 'utf8', input: JSON.stringify({ file, icons: true })
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const items = JSON.parse(result.stdout)
+  assert.ok(items.some(item => item.path.includes('launch') && JSON.parse(item.value) === '🚀'))
+  assert.ok(items.some(item => item.path.includes('Lucide') && JSON.parse(item.value) === 'icon:book-open'))
+
+  const run = neovim(t, ['edit', 'p1'], { emojis: [{ name: 'planet', src: 'asset:planet' }] }, `
+    vim.api.nvim_feedkeys(vim.keycode("3GA[[plnt<CR><Esc>"), "mx", false)
+    vim.cmd.write()
+    assert(disk():find('"icon":"asset:planet"'))
+  `)
+  if (!run) return
+  assert.equal(run.result.status, 0, run.result.stderr)
+  assert.deepEqual(run.doc().pages[0].blocks, page.blocks)
+})

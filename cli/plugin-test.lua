@@ -7,9 +7,12 @@ local pages = {
 }
 local function disk()
   vim.fn.writefile({
-    '<script type="application/offidia+json" id="offidia-doc">'
-      .. vim.json.encode({ format = "offidia/notes", version = 1, pages = pages })
-      .. "</script>",
+    '<script type="application/offidia+json" id="offidia-doc">' .. vim.json.encode({
+      format = "offidia/notes",
+      version = 1,
+      pages = pages,
+      emojis = { { name = "teamlogo", src = "asset:teamlogo" } },
+    }) .. "</script>",
   }, file)
 end
 disk()
@@ -63,6 +66,14 @@ vim.cmd("%delete _")
 vim.cmd.write()
 assert(vim.fn.getline(2) == "title: Second" and vim.fn.getline(7) == "")
 assert(#notices == 0)
+vim.api.nvim_feedkeys(vim.keycode("3GA[[teamlogo<CR><Esc>"), "mx", false)
+vim.cmd.write()
+assert(vim.fn.getline(3) == "icon: asset:teamlogo")
+vim.api.nvim_feedkeys(vim.keycode("3GA[[remove<Esc><Esc>"), "mx", false)
+assert(vim.fn.getline(3) == "icon: asset:teamlogo")
+vim.api.nvim_feedkeys(vim.keycode("3GA[[remove<CR><Esc>"), "mx", false)
+vim.cmd.write()
+assert(vim.fn.getline(3) == 'icon: ""')
 vim.fn.setline(7, "Saved")
 vim.cmd.write()
 assert(table.concat(vim.fn.readfile(file)):find("Saved"))
