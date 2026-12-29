@@ -1,5 +1,6 @@
 local M = {}
 local api = vim.api
+local properties = require("offidia.properties")
 local notes, stamps = {}, {}
 local timer, picker
 local cli = "offidia"
@@ -58,6 +59,7 @@ end
 local function install(buf, data)
   replace_text(buf, data.text)
   local note = notes[buf]
+  note.completions = data.completions
   note.buttons = {}
   for _, button in ipairs(data.buttons or {}) do
     note.buttons[button.line] = true
@@ -224,11 +226,16 @@ function M.open(file, id, seed, how)
   bo.undolevels = undo
   bo.filetype = "markdown"
   require("offidia.links").attach(buf, { cli, "nvim" }, file)
+  properties.attach(buf, note)
   api.nvim_create_autocmd("BufWriteCmd", {
     buffer = buf,
     callback = function()
-      local input = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
-      local result = request(file, { { id = id, seed = note.seed, base = note.version, input = input } })
+      local result = properties.write(buf, function(input, approved)
+        return request(file, {
+          { id = id, seed = note.seed, base = note.version, input = input, approvedOptions = approved },
+        })
+      end)
+      if not result then return end
       local message = "Neovim doesn't support editing buttons yet. Original buttons restored."
       if result.saveError then
         replace_text(buf, result.corrected)

@@ -4,6 +4,9 @@ local buf = api.nvim_get_current_buf()
 local dir = vim.env.OFFIDIA_SESSION
 local file = api.nvim_buf_get_name(buf)
 local session = vim.json.decode(table.concat(vim.fn.readfile(dir .. '/session.json')))
+local root = vim.fs.dirname(vim.env.OFFIDIA_LUA)
+local properties = dofile(root .. '/lua/offidia/properties.lua')
+properties.attach(buf, session)
 local current = vim.uri_encode(session.id, 'rfc3986')
 local history = {}
 local saved = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
@@ -38,8 +41,11 @@ api.nvim_create_autocmd('BufWriteCmd', {
     if ev.file ~= file and vim.fn.fnamemodify(ev.file, ':p') ~= file then
       error('Use :w without a filename to save to Offidia')
     end
-    local input = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
-    local result = request('write', input)
+    local result, input = properties.write(buf, function(text, approved)
+      return request('save', vim.json.encode({ input = text, approvedOptions = approved }))
+    end)
+    if not result then return end
+    session.completions = result.completions
     if result.text ~= input then
       show(result.text, api.nvim_win_get_cursor(0), false)
     else
@@ -67,6 +73,7 @@ local function navigate(back)
     table.insert(history, { id = current, pos = api.nvim_win_get_cursor(0) })
   end
   current = result.id
+  session.completions = result.completions
   show(result.text, back and last.pos or { 1, 0 }, true)
 end
 
@@ -76,6 +83,5 @@ end
 vim.keymap.set('n', '<BS>', function() navigate(true) end, { buffer = buf, desc = 'Back to Offidia table' })
 vim.fn.writefile({}, dir .. '/live')
 
-local root = vim.fs.dirname(vim.env.OFFIDIA_LUA)
 local links = dofile(root .. '/lua/offidia/links.lua')
 links.attach(buf, { vim.env.OFFIDIA_NODE, root .. '/offidia.js', 'nvim' }, session.file)

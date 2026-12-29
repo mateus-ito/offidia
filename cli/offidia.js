@@ -126,7 +126,8 @@ function edit(notebook, adding, ref, parentId) {
     const stamp = fs.statSync(file, { bigint: true }).mtimeNs
     const args = ['-n', '-i', 'NONE', '--cmd', 'set nomodeline']
     fs.writeFileSync(state, JSON.stringify({
-      file: notebook.file, version: notebook.version, id: page.id, seed: adding ? page : undefined
+      file: notebook.file, version: notebook.version, id: page.id, seed: adding ? page : undefined,
+      completions: editor.completions
     }), { mode: 0o600 })
     args.push('-c', 'lua dofile(vim.env.OFFIDIA_LUA)')
     if (adding) args.push('-c', ref ? 'normal! G' : 'normal! 2G$')

@@ -69,7 +69,7 @@ function repairButtons(original, input, buttons) {
 
 // Rebuild the draft against the latest file on every request. Unrelated pages
 // may change freely, but edits to this page or its projected rows require review.
-function buffer(book, { id, seed, input, base }) {
+function buffer(book, { id, seed, input, base, approvedOptions = [] }) {
   const { pages } = book.doc
   const existing = pages.find(p => p.id === id)
   if (seed && existing) throw Error('Page already exists')
@@ -80,20 +80,22 @@ function buffer(book, { id, seed, input, base }) {
   const editor = prepare(book, page, !!seed, buttons)
   const schema = pages.find(p => p.id === page.parent)?.db?.props
   const version = createHash('sha256').update(JSON.stringify([page, schema, editor.text])).digest('hex')
+  const snapshot = () => ({ text: editor.text, version, title: page.title, buttons, completions: editor.completions })
   if (input !== undefined) {
     if (version !== base) throw Error('Page changed on disk. Use :OffidiaDiff to compare before saving')
     const corrected = repairButtons(editor.text, input, buttons)
     const repaired = corrected !== input || (!input.trim() && buttons.length > 0)
-    if (!seed && corrected === editor.text) return { text: corrected, version, title: page.title, buttons, repaired }
+    if (!seed && corrected === editor.text) return { ...snapshot(), repaired }
     try {
-      const written = editor.write(corrected)
+      const written = editor.write(corrected, approvedOptions)
+      if (written?.newOptions) return written
       if (written || repaired) return { ...buffer(book, { id }), repaired }
     } catch (error) {
       if (corrected !== input) return { corrected, saveError: error.message }
       throw error
     }
   }
-  return { text: editor.text, version, title: page.title, buttons }
+  return snapshot()
 }
 
 function linkTargets(pages) {
