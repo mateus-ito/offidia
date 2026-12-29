@@ -394,3 +394,12 @@ test('Neovim adds just once and rejects a concurrent writer on a later save', t 
   assert.match(run.result.stderr, /Uncommitted changes/)
   assert.match(fs.readFileSync(run.result.stderr.match(/Draft kept at (.*)/)[1], 'utf8'), /Third write/)
 })
+
+test('Neovim plugin picks, jumps between buffers, refreshes and detects conflicts', t => {
+  for (const cmd of ['nvim', 'fzf']) {
+    if (spawnSync(cmd, ['--version']).error) return t.skip(cmd + ' unavailable')
+  }
+  const result = spawnSync('nvim', ['--clean', '--headless', '--cmd', 'set rtp+=.', '-l', 'plugin-test.lua'],
+    { encoding: 'utf8', timeout: 20000 })
+  assert.equal(result.status, 0, result.stderr)
+})

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
+import { bufferRequest } from './buffers.js'
 import { open, prepare } from './notebook.js'
 import { fileURLToPath } from 'node:url'
 import { choose, folder, picker, printable } from './notebooks.js'
@@ -32,12 +33,17 @@ function main() {
   const [command, ref] = positionals
   if (values.help) return console.log(usage)
   if (values.switch && values.file !== undefined) throw Error(usage)
+  if (command === 'nvim') {
+    const request = JSON.parse(fs.readFileSync(0, 'utf8'))
+    return process.stdout.write(JSON.stringify(bufferRequest(request)))
+  }
+  const picking = command === 'pick' && ref
   if (command === 'folder') {
     if (positionals.length > 2 || values.file || values.switch || values.parent) throw Error(usage)
     return console.log(printable(folder(ref)))
   }
-  if (![undefined, 'list', 'edit', 'add'].includes(command) || positionals.length > 2 ||
-      (command === 'list' && ref !== undefined) || (command === 'edit' && !ref) ||
+  if (![undefined, 'list', 'edit', 'add', 'pick'].includes(command) || positionals.length > 2 ||
+      (command === 'list' && ref !== undefined) || (['edit', 'pick'].includes(command) && !ref) ||
       (command !== 'add' && values.parent !== undefined)) throw Error(usage)
 
   const explicit = values.file || (!values.switch && process.env.OFFIDIA_FILE)
@@ -48,7 +54,7 @@ function main() {
     for (const p of current.notebook.doc.pages) console.log(printable(p.id) + '\t' + printable(p.title || '(untitled)'))
     return
   }
-  if (command) return console.log(edit(current.notebook, command === 'add', ref, values.parent))
+  if (command && !picking) return console.log(edit(current.notebook, command === 'add', ref, values.parent))
 
   let status = ''
   while (true) {
@@ -67,6 +73,13 @@ function main() {
     if (key !== 'ctrl-n' && (!selected || (selected.locked && (!selected.db || key === 'ctrl-a')))) {
       status = !selected ? 'Select a page first' : 'Page locked'
       continue
+    }
+    if (picking) {
+      const adding = key === 'ctrl-n' || key === 'ctrl-a'
+      const selection = { file: notebook.file, id: adding ? 'p-' + randomUUID() : selected.id }
+      if (adding) selection.seed = { title: key === 'ctrl-n' ? query : '', parent: key === 'ctrl-a' ? selected.id : null }
+      fs.writeFileSync(ref, JSON.stringify(selection), { flag: 'wx', mode: 0o600 })
+      return
     }
     if (key === 'ctrl-n') status = edit(notebook, true, query)
     else if (key === 'ctrl-a') status = edit(notebook, true, '', selected.id)

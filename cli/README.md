@@ -22,6 +22,36 @@ To see changes live, open the HTML in Chrome or Edge, click **Edit**, and select
 file. A visible, connected tab checks the file about once a second. A view-only tab needs
 a refresh. Finish any pending browser edits before opening the Neovim draft.
 
+## Use Offidia inside Neovim
+
+The optional plugin runs the picker in a floating terminal and opens each page in its own
+Markdown buffer. Install the CLI as above. For a user-local install on macOS or Linux, run
+`npm install --global --prefix ~/.local --install-links ./cli` from the repository root.
+Then add this to your Neovim configuration (adjust the prefix for other installs).
+
+```lua
+local prefix = vim.fn.expand("~/.local")
+vim.opt.runtimepath:prepend(prefix .. "/lib/node_modules/offidia-cli")
+require("offidia").setup({ cli = prefix .. "/bin/offidia", key = "<leader>on" })
+```
+
+Use `key = false` to define your own mapping. Restart Neovim, then press **Leader o n** or
+run `:Offidia`. Use `:Offidia!` to choose another notebook. The picker uses the CLI folder,
+last notebook, and new-page shortcuts. Click an internal link or use `gf` or Enter. Jump
+back with Ctrl-O and forward with Ctrl-I. The plugin reuses open buffers, including their
+unsaved edits. Use `:w` to save the current buffer. The standalone CLI shortcuts below
+apply when launching Neovim from the shell.
+
+The plugin checks each open notebook roughly every second. Clean buffers refresh when
+the file changes. To sync from Chrome or Edge, connect the same file in Edit mode.
+A change to an unrelated page can coexist with your edits. If the same page or its
+displayed data changes, the plugin preserves unsaved text and blocks stale writes.
+
+- Run `:OffidiaDiff` to compare the current buffer with a read-only copy from disk.
+- Merge the changes you want into your buffer. Run `:OffidiaResolve` there to save against
+  the version you reviewed. If it has changed again, compare again.
+- To discard local edits instead, run `:OffidiaReload!`. Close the comparison split with `:q`.
+
 ## Choose your notebook folder
 
 Run `offidia` from any directory. It searches your system Documents folder (falling back to
