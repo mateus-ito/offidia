@@ -55,7 +55,7 @@ displayed data changes, the plugin preserves unsaved text and blocks stale write
 ## Picker colors
 
 Both pickers inherit the terminal foreground, background and ANSI palette. The current row
-reverses foreground and background. Inside Neovim the palette comes from its embedded
+uses the terminal’s muted gray (ANSI color 8) and bold text. Inside Neovim the palette comes from its embedded
 terminal, which your colorscheme can customize. Set `NO_COLOR=1` for monochrome.
 
 ## Choose your notebook folder

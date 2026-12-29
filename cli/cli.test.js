@@ -416,8 +416,8 @@ test('both pickers use the terminal palette and respect NO_COLOR', t => {
     assert.ok(args.some(line => line.includes('Find notebook')))
     assert.ok(args.some(line => line.includes('Find page')))
     for (const line of args) {
-      assert.match(line, NO_COLOR ? /--no-color/ : /--color=base16,.*fg\+:-1:regular:strip:reverse/)
-      assert.doesNotMatch(line, /#[a-f0-9]{6}/i)
+      assert.match(line, NO_COLOR ? /--no-color/ : /--color=base16,.*bg\+:8,fg\+:-1:regular:strip:bold/)
+      assert.doesNotMatch(line, /:reverse\b(?=[:,]|$)|#[a-f0-9]{6}/i)
     }
     const rows = fs.readFileSync(path.join(home, 'seen'), 'utf8')
     assert.doesNotMatch(rows, NO_COLOR ? /\x1b/ : /\x1b\[38;/)

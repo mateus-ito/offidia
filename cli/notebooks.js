@@ -80,7 +80,7 @@ export function choose(switching, open) {
 const colors = process.env.NO_COLOR ? '--no-color' : [
   '--color=base16', 'fg:-1', 'bg:-1', 'gutter:-1', 'border:-1:dim', 'info:-1:dim', 'footer:-1',
   'label:cyan', 'prompt:cyan:bold', 'pointer:cyan:bold', 'header:green', 'hl:yellow:bold',
-  'bg+:-1', 'fg+:-1:regular:strip:reverse', 'hl+:-1:regular:reverse:underline'
+  'bg+:8', 'fg+:-1:regular:strip:bold', 'hl+:-1:regular:bold:underline'
 ].join(',')
 
 export function picker(rows, label, prompt, footer, header, keys) {
