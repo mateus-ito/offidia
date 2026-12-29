@@ -5,6 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { draft } from './page.js'
+import { bufferRequest } from './buffers.js'
 
 const page = {
   id: 'p1', title: 'Notes', icon: '', parent: null, blocks: [
@@ -100,6 +101,67 @@ test('database rows use option names and preserve unrelated properties', () => {
   assert.deepEqual(row.props, { stage: 'o2', rel: ['other'] })
   assert.throws(() => editor.apply(editor.text.replace('Stage: Open', 'Stage: Unknown')), /option/)
 })
+
+function optionFixture(t) {
+  const db = { id: 'db', title: 'Tasks', blocks: [], db: { props: [
+    { id: 'stage', name: 'Stage', type: 'status', options: [{ id: 'a', name: 'Open' }, { id: 'b', name: 'Done' }] },
+    { id: 'priority', name: 'Priority', type: 'select', options: [{ id: 'c', name: 'true' }] },
+    { id: 'labels', name: 'Labels', type: 'multi_select', options: [{ id: 'd', name: 'Blue' }, { id: 'e', name: 'Red' }] },
+    { id: 'paid', name: 'Paid', type: 'checkbox' },
+    { id: 'notes', name: 'Notes', type: 'text' }
+  ] } }
+  const row = { id: 'row', title: 'Task', parent: 'db', props: { stage: 'a' }, blocks: [] }
+  return fixture(t, { pages: [db, row] })
+}
+
+test('plugin validates option additions as a batch and rechecks the schema on approval', async t => {
+  const { file, html, read } = optionFixture(t)
+  const request = async args => (await bufferRequest({ file, pages: [{ id: 'row', ...args }] }))[0]
+  const { text, version: base } = await request()
+  const input = text.replace('Stage: Open', 'Stage: Waiting').replace('Labels: null', 'Labels: [New, New, Blue, "A,B"]')
+  const { newOptions } = await request({ base, input })
+  assert.deepEqual(newOptions, [['Stage', 'Waiting'], ['Labels', 'New'], ['Labels', 'A,B']])
+  for (const invalid of ['true', '123', '""', '[Open]']) {
+    assert.match((await request({ base, input: input.replace('Waiting', invalid) })).error, /option/)
+  }
+  assert.match((await request({ base, input: input.replace('Paid: null', 'Paid: whoops') })).error, /checkbox/)
+  assert.match((await request({ base, input: input.replace('Waiting', 'Other'), approvedOptions: newOptions })).error, /changed/)
+  assert.equal(read(), html)
+  const external = html.replace('"Done"', '"Finished"')
+  fs.writeFileSync(file, external)
+  assert.match((await request({ base, input, approvedOptions: newOptions })).error, /changed on disk/)
+  assert.equal(read(), external)
+  const locked = html.replace('"id":"db"', '"id":"db","locked":true')
+  fs.writeFileSync(file, locked)
+  assert.match((await request({ base, input, approvedOptions: newOptions })).error, /Unlock the database/)
+  assert.equal(read(), locked)
+})
+
+for (const mode of ['plugin', 'standalone']) {
+  test(`Neovim ${mode} completes property values and cancels or accepts option creation on save`, t => {
+    if (spawnSync('nvim', ['--version']).error) return t.skip('Neovim unavailable')
+    const { file, doc } = optionFixture(t)
+    const env = { ...process.env, OFFIDIA_FILE: file }
+    const opts = { encoding: 'utf8', timeout: 15000, env }
+    let result
+    if (mode === 'standalone') {
+      env.OFFIDIA_EDITOR = path.join(path.dirname(file), 'headless')
+      fs.writeFileSync(env.OFFIDIA_EDITOR, `#!/bin/sh
+exec nvim --clean --headless -c 'autocmd VimEnter * ++nested luafile properties-test.lua' "$@"
+`, { mode: 0o700 })
+      result = spawnSync(process.execPath, ['offidia.js', 'edit', 'row'], opts)
+    } else {
+      result = spawnSync('nvim', ['--clean', '--headless', '--cmd', 'set rtp+=.', '-c', 'luafile properties-test.lua'], opts)
+    }
+    assert.equal(result.status, 0, result.stderr)
+    const [db, row] = doc().pages
+    const [stage, priority, labels] = db.db.props.map(field => field.options?.at(-1))
+    assert.equal(stage.group, 'todo')
+    assert.deepEqual([stage.name, priority.name, labels.name], ['In review', 'Urgent', 'Green'])
+    assert.deepEqual(row.props, { stage: stage.id, priority: priority.id, labels: ['d', labels.id], paid: false, notes: 'Do' })
+    assert.equal(db.updated, row.updated)
+  })
+}
 
 test('sample pages survive a Markdown round trip', () => {
   const doc = JSON.parse(fs.readFileSync(new URL('../src/doc.json', import.meta.url)))

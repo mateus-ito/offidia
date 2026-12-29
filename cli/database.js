@@ -2,11 +2,13 @@ import stringWidth from 'string-width'
 
 export const editable = new Set(['text', 'url', 'phone', 'email', 'date', 'number', 'checkbox', 'select', 'status', 'multi_select'])
 
-export function propertyValue(field, value, writing) {
+export function propertyValue(field, value, writing, addOption) {
   if (value == null) return null
   const option = v => {
-    const matches = field.options?.filter(o => (writing ? o.name : o.id) === v)
-    if (matches?.length !== 1) throw Error('Unknown or ambiguous option for ' + field.name)
+    const matches = (field.options || []).filter(o => (writing ? o.name : o.id) === v)
+    if (!matches.length && writing && addOption && typeof v === 'string' && v && v === v.trim() && !/[\r\n]/.test(v))
+      return addOption(field, v)
+    if (matches.length !== 1) throw Error('Unknown or ambiguous option for ' + field.name)
     return writing ? matches[0].id : matches[0].name
   }
   switch (field.type) {

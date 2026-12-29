@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { runtime } from './button-runtime.js'
 import { draft } from './page.js'
 import { tag } from './notebooks.js'
 
@@ -40,11 +42,26 @@ export function prepare(notebook, page, adding = false, buttons) {
   const db = parent?.db
   const before = JSON.stringify(page)
   const editor = draft(page, db, doc, buttons)
-  function write(input) {
-    const rows = editor.apply(input)
+  function write(input, approvedOptions) {
+    // Stage options in the request's private document. Validate the entire draft
+    // before asking, then replay against the same page/schema on confirmation.
+    const newOptions = []
+    let engine
+    function addOption(field, name) {
+      if (parent.locked) throw Error('Unlock the database before adding options')
+      engine ??= runtime(doc)
+      newOptions.push([field.name, name])
+      return engine.optionByName(field, name, true).id
+    }
+    const rows = editor.apply(input, approvedOptions && addOption)
+    if (approvedOptions && !isDeepStrictEqual(approvedOptions, newOptions)) {
+      if (approvedOptions.length) throw Error('Options changed during confirmation. Try again')
+      return { newOptions }
+    }
     const changed = adding || before !== JSON.stringify(page)
     if (!changed && !rows.length) return null
     doc.modified = new Date().toISOString()
+    if (newOptions.length) parent.updated = doc.modified
     if (changed) page.updated = doc.modified
     for (const row of rows) row.updated = doc.modified
     if (adding) {
@@ -64,5 +81,5 @@ export function prepare(notebook, page, adding = false, buttons) {
     const text = rows.length || !input.trim() ? draft(page, db, doc).text : input
     return { version: save(), text }
   }
-  return { text: editor.text, write }
+  return { text: editor.text, write, get completions() { return editor.completions } }
 }

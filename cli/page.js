@@ -3,6 +3,25 @@ import { databaseTable, applyCells, editable, propertyValue } from './database.j
 import YAML from 'yaml'
 import { markdown } from './markdown.js'
 
+function completions(fields) {
+  const result = Object.create(null)
+  for (const field of fields.values()) {
+    const checkbox = field.type === 'checkbox'
+    if (!checkbox && !['select', 'status', 'multi_select'].includes(field.type)) continue
+    const names = checkbox ? [true, false] : (field.options || []).map(o => o.name)
+    // Use the same key spelling as the draft, and quote values safely even
+    // inside inline YAML lists (including names like "true" and "a,b").
+    const key = YAML.stringify({ [field.name]: null }, { lineWidth: 0 }).replace(/: null\n$/, '')
+    const items = names.filter(name => checkbox || (typeof name === 'string' && name && !/[\r\n]/.test(name)))
+      .map(name => ({
+        abbr: String(name),
+        word: YAML.stringify(name, { collectionStyle: 'flow', blockQuote: false, lineWidth: 0 }).trimEnd()
+      }))
+    result[key] = { multi: field.type === 'multi_select', items }
+  }
+  return result
+}
+
 export function draft(page, db, doc, buttons) {
   if (page.db) {
     const table = databaseTable(doc, { db: page.id }, true)
@@ -31,7 +50,7 @@ export function draft(page, db, doc, buttons) {
     buttons, line: header.split('\n').length, properties: db?.props.filter(p => p.type === 'button')
   })
   const text = header + content.body + '\n'
-  function apply(input) {
+  function apply(input, addOption) {
     if (!input.trim()) {
       // A blank write clears ordinary content without deleting protected structures.
       page.blocks = content.protectedBlocks
@@ -64,12 +83,12 @@ export function draft(page, db, doc, buttons) {
         if (isDeepStrictEqual(value, meta.properties[key])) continue
         page.props ??= {}
         if (value === null) delete page.props[field.id]
-        else page.props[field.id] = propertyValue(field, value, true)
+        else page.props[field.id] = propertyValue(field, value, true, addOption)
       }
     }
     const changes = new Map()
     page.blocks = content.read(match[2], changes)
     return applyCells(changes)
   }
-  return { text, apply }
+  return { text, apply, get completions() { return completions(fields) } }
 }

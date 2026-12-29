@@ -43,6 +43,22 @@ back with Ctrl-O and forward with Ctrl-I. The plugin reuses open buffers, includ
 unsaved edits. Use `:w` to save the current buffer. The standalone CLI shortcuts below
 apply when launching Neovim from the shell.
 
+### Complete row properties in Neovim
+
+Open a database row with `offidia` or `:Offidia` and change a value under `properties:`
+in the YAML frontmatter. For example, put the cursor on `null` in `Status: null`
+and type `ciw`. Neovim
+shows the field's choices as you type. Use **Ctrl-N** or **Ctrl-P** to select one
+and **Ctrl-Y** to accept it. **Ctrl-E** dismisses the menu and keeps your typing.
+Completion works for status, select, multi-select and checkbox values. For
+multi-select, use a list such as `[Blue, Red]` or one `- value` per line.
+
+To create an option, type its name and run `:w`. Offidia lists all new options
+for the row. Press **Enter** to add them and save all edits together, or **Esc**
+to cancel the write and keep editing. New statuses start in the To-do group.
+Quote names that YAML would interpret as other types, such as `"true"` or `"123"`.
+Table cells and editors without the Neovim integration still require existing options.
+
 ### Buttons in the plugin
 
 Press **Enter** in Normal mode anywhere on a **▶** line. To run a database property
@@ -208,7 +224,7 @@ Tables use notebook order and skip templates, formulas, rollups, buttons and aud
 Linked blocks use the first view and support select/status equality and inequality filters.
 Other filters show a labeled, unfiltered fallback. The browser's views stay unchanged.
 
-Database rows also show a YAML `properties` mapping. Use column names and existing option names.
+Database rows also show a YAML `properties` mapping. Use column names and option names.
 Text, URL, email, phone, date, number, checkbox, select, status and multi-select are editable.
 Use ISO date strings, YAML lists for multi-select, and `null` to clear a property.
 Other fields stay in the notebook. Creating rows assigns auto IDs but skips browser templates and automations.
