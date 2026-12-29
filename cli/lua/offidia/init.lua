@@ -227,7 +227,7 @@ function M.click()
   end
 end
 
-function M.pick(switch)
+function M.pick(switch, resume)
   if picker and api.nvim_win_is_valid(picker) then
     return
   end
@@ -249,11 +249,18 @@ function M.pick(switch)
   vim.bo[buf].bufhidden = "wipe"
   local path = vim.fn.tempname()
   local args = { cli, "pick", path }
-  if switch then
+  if resume and resume.file then
+    vim.list_extend(args, { "-f", resume.file })
+  elseif switch then
     table.insert(args, "--switch")
   end
-  vim.fn.termopen(args, {
+  local theme_event
+  local job = vim.fn.termopen(args, {
+    env = { OFFIDIA_PICKER_QUERY = resume and resume.refresh or "" },
     on_exit = vim.schedule_wrap(function(_, code)
+      if theme_event then
+        api.nvim_del_autocmd(theme_event)
+      end
       local output = api.nvim_buf_is_valid(buf)
           and table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), " ")
         or ""
@@ -276,8 +283,22 @@ function M.pick(switch)
       end
       api.nvim_set_current_win(origin)
       local item = vim.json.decode(selection)
-      M.open(item.file, item.id, item.seed)
+      if item.refresh ~= nil then
+        M.pick(not item.file, item)
+      else
+        M.open(item.file, item.id, item.seed)
+      end
     end),
+  })
+  -- RGB terminal buffers snapshot terminal_color_* at TermOpen.
+  theme_event = api.nvim_create_autocmd("ColorScheme", {
+    once = true,
+    callback = function()
+      theme_event = nil
+      if api.nvim_win_is_valid(win) and api.nvim_buf_is_valid(buf) then
+        pcall(api.nvim_chan_send, job, "\27[24~") -- F12, return the query without choosing a page
+      end
+    end,
   })
   vim.cmd("startinsert")
 end

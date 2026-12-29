@@ -68,6 +68,7 @@ export function choose(switching, open) {
     const display = folder.startsWith(os.homedir() + path.sep) ? '~' + folder.slice(os.homedir().length) : folder
     const choice = picker(rows, 'Notebooks', 'Find notebook', 'Enter  open     Esc  cancel', printable(display))
     if (!choice) return
+    if (choice.key === 'f12') return { refresh: choice.query }
     name = files[choice.index]
   }
   const file = path.join(folder, name)
@@ -83,6 +84,8 @@ const colors = process.env.NO_COLOR ? '--no-color' : [
   'bg+:8', 'fg+:-1:regular:strip:bold', 'hl+:-1:regular:bold:underline'
 ].join(',')
 
+let initialQuery = process.env.OFFIDIA_PICKER_QUERY
+
 export function picker(rows, label, prompt, footer, header, keys) {
   const args = [
     '--layout=reverse', '--delimiter=\t', '--with-nth=2', '--highlight-line', '--no-multi', '--ansi',
@@ -92,7 +95,14 @@ export function picker(rows, label, prompt, footer, header, keys) {
     '--footer=' + footer, '--footer-border=top'
   ]
   if (header) args.push('--header=' + header)
-  if (keys) args.push('--bind=tab:change-with-nth(2..|2)', '--print-query', '--expect=' + keys)
+  if (keys) args.push('--bind=tab:change-with-nth(2..|2)')
+  // The plugin sends F12 to collect the full query before rebuilding its terminal.
+  if (initialQuery !== undefined) {
+    keys = keys ? keys + ',f12' : 'f12'
+    args.push('--query=' + initialQuery)
+    initialQuery = ''
+  }
+  if (keys) args.push('--print-query', '--expect=' + keys)
   const result = spawnSync('fzf', args, {
     input: rows.map((row, i) => i + '\t' + row).join('\n'), encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'],
     env: { ...process.env, FZF_DEFAULT_OPTS: '', FZF_DEFAULT_OPTS_FILE: '' }

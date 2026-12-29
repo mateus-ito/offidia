@@ -56,12 +56,15 @@ function main() {
   }
   if (command && !picking) return console.log(edit(current.notebook, command === 'add', ref, values.parent))
 
+  const respond = item => fs.writeFileSync(ref, JSON.stringify(item), { flag: 'wx', mode: 0o600 })
   let status = ''
   while (true) {
+    if (picking && current.refresh !== undefined) return respond(current)
     const { notebook } = current
     const choice = pick(notebook.doc.pages, path.basename(current.file), status)
     if (!choice) return
     const { key, query, index } = choice
+    if (picking && key === 'f12') return respond({ file: current.file, refresh: query })
     const selected = notebook.doc.pages[index]
     if (key === 'ctrl-o') {
       try {
@@ -78,8 +81,7 @@ function main() {
       const adding = key === 'ctrl-n' || key === 'ctrl-a'
       const selection = { file: notebook.file, id: adding ? 'p-' + randomUUID() : selected.id }
       if (adding) selection.seed = { title: key === 'ctrl-n' ? query : '', parent: key === 'ctrl-a' ? selected.id : null }
-      fs.writeFileSync(ref, JSON.stringify(selection), { flag: 'wx', mode: 0o600 })
-      return
+      return respond(selection)
     }
     if (key === 'ctrl-n') status = edit(notebook, true, query)
     else if (key === 'ctrl-a') status = edit(notebook, true, '', selected.id)

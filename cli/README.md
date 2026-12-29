@@ -58,6 +58,17 @@ Both pickers inherit the terminal foreground, background and ANSI palette. The c
 uses the terminal’s muted gray (ANSI color 8) and bold text. Inside Neovim the palette comes from its embedded
 terminal, which your colorscheme can customize. Set `NO_COLOR=1` for monochrome.
 
+The CLI sends palette indices, so an open picker follows changes if the terminal repaints
+existing cells. In true-color Neovim, the embedded terminal reads the palette when it
+starts. The plugin restarts the picker on `ColorScheme`, retaining the search query.
+The highlighted result may reset. Press F12 in the plugin picker to refresh manually
+after editing Neovim's terminal palette. Changing only the outer terminal theme may
+not update Neovim's own colorscheme.
+
+To check, filter the picker, switch Neovim colorschemes (for example, from another
+window), and verify the search remains filtered. The selection uses `g:terminal_color_8`
+when defined by the colorscheme.
+
 ## Choose your notebook folder
 
 Run `offidia` from any directory. It searches your system Documents folder (falling back to

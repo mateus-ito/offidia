@@ -20,7 +20,20 @@ assert(vim.bo.buftype == "terminal" and vim.api.nvim_win_get_config(0).relative 
 assert(vim.wait(3000, function()
   return table.concat(vim.api.nvim_buf_get_lines(picker, 0, -1, false)):find("First")
 end))
-vim.api.nvim_chan_send(vim.b.terminal_job_id, "First\r")
+vim.api.nvim_chan_send(vim.b.terminal_job_id, "Fir")
+local function filtered()
+  return vim.bo.buftype == "terminal"
+    and table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false)):find("1/2")
+end
+assert(vim.wait(3000, filtered))
+vim.cmd("colorscheme desert")
+assert(
+  vim.wait(4000, function()
+    return vim.api.nvim_get_current_buf() ~= picker and filtered()
+  end),
+  "colorscheme change should restore the filtered picker"
+)
+vim.api.nvim_chan_send(vim.b.terminal_job_id, "\r")
 assert(vim.wait(4000, function()
   return vim.bo.buftype == "acwrite"
 end))
