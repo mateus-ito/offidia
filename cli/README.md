@@ -5,7 +5,7 @@ The HTML file remains the notebook. The CLI creates a private temporary `page.md
 
 ## Install and try it
 
-You'll need Node.js 20.19+ with npm, Neovim (`nvim`), and `fzf` on your PATH.
+You'll need Node.js 20.19+ with npm, Neovim (`nvim`), and a recent `fzf` (tested with 0.75) on your PATH.
 Run these commands from the repository root to install and build a disposable notebook.
 
 ```sh
@@ -19,24 +19,41 @@ Type `Trip plan`, press **Ctrl-N**, enter insert mode, and write a few lines.
 Use `:wq` to save and return. Search for `Trip plan`, press **Enter**, change a checkbox,
 and save again. Open the demo HTML in a browser to check both edits.
 
-For everyday use, set `OFFIDIA_FILE` in your shell profile. The CLI looks for `offidia.html`
-in the current directory when the variable is unset. The `-f` or `--file` flag takes precedence.
+## Choose your notebook folder
+
+Run `offidia` from any directory. It searches your system Documents folder (falling back to
+`~/Documents`) for local, unencrypted Offidia HTML files. It skips subfolders and unrelated HTML.
+With one notebook it goes straight to the page list. With several it asks once and remembers
+your selection while that file is still there.
 
 ```sh
-export OFFIDIA_FILE="$HOME/Notes/offidia.html"
-offidia
+offidia folder                     # Show the current folder
+offidia folder "$HOME/Notes"       # Set an existing folder and clear the remembered choice
+offidia                            # Resume the last notebook
+offidia --switch                   # Choose again
 ```
+
+![Notebook picker showing the last choice](../docs/media/cli-notebooks.png)
+
+The folder and last selection live in `$XDG_CONFIG_HOME/offidia/config.json` (normally
+`~/.config/offidia/config.json`). Using `-f FILE` or `OFFIDIA_FILE` overrides discovery for
+that launch. If you previously exported `OFFIDIA_FILE`, unset it to resume normal folder discovery.
+Use Ctrl-O in the page picker to switch notebooks, or Esc to cancel the switch.
+
+![Page picker with nested pages and tags](../docs/media/cli-pages.png)
 
 | Picker key | Action |
 | --- | --- |
-| Type | Fuzzy search paths, tags and IDs |
+| Type | Fuzzy search paths and tags |
+| Tab | Show or hide searchable page IDs |
+| Ctrl-O | Switch notebooks |
 | Up / Down | Select a result |
 | Enter | Edit the selected page or database row |
 | Ctrl-N | Create a top-level page using the query as its title |
 | Ctrl-A | Create a child of the selection, or a row under a database |
 | Esc | Quit |
 
-Skip the picker with these commands. They work without fzf. Use a page ID when titles repeat.
+Skip the picker with these commands. Pass `-f FILE` to use them without fzf. Use a page ID when titles repeat.
 
 ```sh
 offidia list

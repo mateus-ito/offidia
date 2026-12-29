@@ -131,3 +131,79 @@ esac
   assert.equal(doc().pages[1].title, 'Renamed')
   assert.equal(doc().pages[1].blocks[0].html, 'Body')
 })
+
+function library(t) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'offidia-home-'))
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }))
+  const docs = path.join(home, 'Documents')
+  fs.mkdirSync(docs)
+  fs.writeFileSync(path.join(home, 'xdg-user-dir'), '#!/bin/sh\necho "$HOME/Documents"\n', { mode: 0o700 })
+  fs.writeFileSync(path.join(home, 'fzf'), `#!/bin/sh
+rows=$(cat)
+case "$*" in
+  *"Find page"*)
+    echo "$rows" >> "$HOME/seen"
+    if [ -e "$HOME/switched" ]; then exit 130; fi
+    touch "$HOME/switched"
+    printf '\\nctrl-o\\n' ;;
+  *)
+    if [ -z "$PICK" ]; then exit 130; fi
+    echo "$rows" | grep -F "$PICK" ;;
+esac
+`, { mode: 0o700 })
+  function add(name, dir = docs) {
+    const file = path.join(dir, name)
+    fs.writeFileSync(file, prefix + JSON.stringify({ format: 'offidia/notes', version: 1, pages: [{ ...page, title: name }] }) + suffix)
+    return file
+  }
+  function run(args, pick = '') {
+    return spawnSync(process.execPath, ['offidia.js', ...args], {
+      encoding: 'utf8', timeout: 5000, env: { ...process.env, HOME: home, OFFIDIA_FILE: '', PICK: pick,
+        XDG_CONFIG_HOME: path.join(home, '.config'), PATH: home + path.delimiter + process.env.PATH }
+    })
+  }
+  return { add, run, home, docs }
+}
+
+test('Documents discovery ignores unrelated HTML and handles a folder change', t => {
+  const { run, docs, add, home } = library(t)
+  assert.equal(run(['folder']).stdout.trim(), docs)
+  fs.writeFileSync(path.join(docs, 'unrelated.html'), '<html></html>')
+  fs.writeFileSync(path.join(docs, 'private.html'), prefix + '{"format":"offidia/encrypted"}' + suffix)
+  assert.match(run(['list']).stderr, /No unencrypted Offidia/)
+  add('Notes.HTML')
+  assert.match(run(['list']).stdout, /Notes.HTML/)
+  const other = path.join(home, 'My notebooks')
+  fs.mkdirSync(other)
+  add('Other.htm', other)
+  assert.equal(run(['folder', other]).stdout.trim(), other)
+  assert.match(run(['list']).stdout, /Other.htm/)
+})
+
+test('remember explicit choices, cancel switching, honor overrides and recover after removal', t => {
+  const { run, add } = library(t)
+  const first = add('First.html')
+  add('Second.html')
+  assert.match(run(['list'], 'Second').stdout, /Second/)
+  assert.match(run(['list']).stdout, /Second/)
+  assert.equal(run(['--switch', 'list']).stdout, '')
+  assert.match(run(['-f', first, 'list']).stdout, /First/)
+  assert.match(run(['list']).stdout, /Second/)
+  assert.match(run(['--switch', 'list'], 'First').stdout, /First/)
+  assert.match(run(['list']).stdout, /First/)
+  fs.unlinkSync(first)
+  assert.match(run(['list']).stdout, /Second/)
+  add('Third.html')
+  assert.match(run(['list'], 'Third').stdout, /Third/)
+})
+
+test('Ctrl-O switches from the page picker and persists the new notebook', t => {
+  const { run, add, home } = library(t)
+  add('One.html')
+  add('Two.html')
+  run(['list'], 'One')
+  const result = run([], 'Two')
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(fs.readFileSync(path.join(home, 'seen'), 'utf8'), /One.html[\s\S]*Two.html/)
+  assert.match(run(['list']).stdout, /Two/)
+})

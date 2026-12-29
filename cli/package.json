@@ -21,6 +21,7 @@
   "files": [
     "offidia.js",
     "markdown.js",
-    "page.js"
+    "page.js",
+    "notebooks.js"
   ]
 }
