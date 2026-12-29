@@ -35,6 +35,8 @@ function lineBlock(line) {
   return b
 }
 
+export const buttonLine = text => /^\s*▶ .* · button\s*$/.test(text)
+
 function editable(b) {
   if (b.type === 'divider' && !b.indent) return '---'
   if (b.type === 'code' && !b.indent && !/\s|`/.test(b.lang || '')) {
@@ -46,7 +48,7 @@ function editable(b) {
   const prefixes = { p: '', h1: '# ', h2: '## ', h3: '### ', quote: '> ', callout: '> [!note] ', bullet: '- ', number: '1. ', todo: b.checked ? '- [x] ' : '- [ ] ' }
   if (!Object.hasOwn(prefixes, b.type) || !b.html || /<(?!\/?(?:b|i|s|code|a)(?:>| href="[^"]*">))/.test(b.html)) return null
   const line = '  '.repeat(b.indent || 0) + prefixes[b.type] + down.turndown(b.html)
-  if (line.startsWith('▶ ') || line.startsWith('🔒 ') || line.startsWith('▦ ') || line.includes('\n') || /^`{3}/.test(line)) return null
+  if (buttonLine(line) || line.startsWith('🔒 ') || line.startsWith('▦ ') || line.includes('\n') || /^`{3}/.test(line)) return null
   // Only expose inline formatting we can reproduce without losing markup.
   const check = lineBlock(line)
   return check.type === b.type && check.html === b.html ? line : null
@@ -170,7 +172,7 @@ function parse(body, previews, changes) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]
     if (!raw.trim()) continue
-    if (raw.startsWith('▶ ') || raw.startsWith('🔒 ') || raw.startsWith('▦ ')) {
+    if (buttonLine(raw) || raw.startsWith('🔒 ') || raw.startsWith('▦ ')) {
       const preview = previews[next++]
       if (!preview || raw !== preview.lines[0]) throw Error('Keep table labels and read-only blocks intact and in order')
       const input = lines.slice(i, i + preview.lines.length)

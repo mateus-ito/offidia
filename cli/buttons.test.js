@@ -99,3 +99,50 @@ test('legacy addrow still opens the new row', async t => {
   const result = await run('p-dm-proj', 'extra')
   assert.equal(page(result.open.id).title, 'Legacy task')
 })
+
+test('restore a deleted database button while saving the title and body', async t => {
+  const { request, page } = demo(t)
+  const id = 'p-dm-t1'
+  const { text, buttons, version } = await request(id)
+  const lines = text.split('\n')
+  const [button] = lines.splice(buttons[0].line - 1, 1)
+  const input = lines.join('\n').replace(/^title:.*$/m, 'title: Updated task') + 'My notes\n'
+  const result = await request(id, { base: version, input })
+  assert.equal(result.repaired, true)
+  assert.ok(result.text.includes(button))
+  assert.equal(page(id).title, 'Updated task')
+  assert.equal(page(id).blocks.at(-1).html, 'My notes')
+  assert.deepEqual(result.buttons.map(b => b.property), ['c-dm-btn'])
+})
+
+test('repair copied and edited buttons but preserve fenced examples and original actions', async t => {
+  const { request, page } = demo(t)
+  const id = 'p-dm-proj'
+  const original = page(id).blocks.filter(b => b.type === 'button')
+  const { text, buttons, version } = await request(id)
+  const line = text.split('\n')[buttons[0].line - 1]
+  const input = text.replace(line, '▶ **Renamed** · button') + line + '\n▶ My notes\n```\n' + line + '\n```\n'
+  const result = await request(id, { base: version, input })
+  assert.equal(result.repaired, true)
+  assert.deepEqual(page(id).blocks.filter(b => b.type === 'button'), original)
+  assert.equal(page(id).blocks.at(-1).text, line)
+  assert.equal(page(id).blocks.at(-2).html, '▶ My notes')
+  assert.equal(result.buttons.length, buttons.length)
+  const again = await request(id, { base: result.version, input: result.text })
+  assert.ok(!again.repaired)
+})
+
+test('keep a repaired draft unsaved when a separate validation error remains', async t => {
+  const { request, file } = demo(t)
+  const id = 'p-dm-t1'
+  const before = fs.readFileSync(file)
+  const { text, buttons, version } = await request(id)
+  const lines = text.split('\n')
+  const [button] = lines.splice(buttons[0].line - 1, 1)
+  const input = lines.join('\n') + 'Keep this\n```\n'
+  const result = await request(id, { base: version, input })
+  assert.match(result.saveError, /Unclosed/)
+  assert.ok(result.corrected.includes(button))
+  assert.ok(result.corrected.includes('Keep this'))
+  assert.deepEqual(fs.readFileSync(file), before)
+})

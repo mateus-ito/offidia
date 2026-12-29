@@ -39,9 +39,8 @@ local function lines(text)
   return vim.split(text:gsub("\n$", ""), "\n", { plain = true })
 end
 
-local function install(buf, data)
-  local note = notes[buf]
-  local content = lines(data.text)
+local function replace_text(buf, text)
+  local content = lines(text)
   if not vim.deep_equal(content, api.nvim_buf_get_lines(buf, 0, -1, false)) then
     local views = {}
     for _, win in ipairs(vim.fn.win_findbuf(buf)) do
@@ -54,6 +53,11 @@ local function install(buf, data)
       end)
     end
   end
+end
+
+local function install(buf, data)
+  replace_text(buf, data.text)
+  local note = notes[buf]
   note.buttons = {}
   for _, button in ipairs(data.buttons or {}) do
     note.buttons[button.line] = true
@@ -225,8 +229,17 @@ function M.open(file, id, seed, how)
     callback = function()
       local input = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
       local result = request(file, { { id = id, seed = note.seed, base = note.version, input = input } })
+      local message = "Neovim doesn't support editing buttons yet. Original buttons restored."
+      if result.saveError then
+        replace_text(buf, result.corrected)
+        vim.bo[buf].modified = true
+        error("Offidia: " .. message .. " Still unsaved. " .. result.saveError, 0)
+      end
       note.seed = nil
       install(buf, result)
+      if result.repaired then
+        notify(message .. " Other edits saved.")
+      end
       stamps[file] = nil
       refresh()
     end,

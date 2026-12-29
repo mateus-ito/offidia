@@ -70,6 +70,22 @@ local function press(line)
   vim.api.nvim_win_set_cursor(0, { line, 0 })
   vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
 end
+local warnings = {}
+local original_notify = vim.notify
+vim.notify = function(message)
+  table.insert(warnings, message)
+end
+local button = vim.fn.getline(8)
+vim.cmd("8delete _")
+vim.fn.append("$", "Keep this edit")
+vim.cmd.write()
+assert(vim.fn.getline(8) == button and vim.fn.getline("$") == "Keep this edit")
+assert(not vim.bo.modified and table.concat(vim.fn.readfile(file)):find("Keep this edit"))
+vim.fn.append("$", button)
+vim.cmd.write()
+assert(vim.fn.getline("$") == "Keep this edit" and not vim.bo.modified)
+assert(#warnings == 2 and warnings[1]:find("editing buttons"))
+vim.notify = original_notify
 press(8)
 assert(vim.api.nvim_get_current_buf() == b and vim.fn.winnr("$") == 2, "side split")
 vim.cmd.close()

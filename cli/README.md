@@ -47,7 +47,9 @@ apply when launching Neovim from the shell.
 
 Press **Enter** in Normal mode anywhere on a **▶** line. To run a database property
 button, open the row from the table first. Its buttons appear below the frontmatter.
-Keep these lines intact when editing. Configure actions in the browser.
+Configure buttons in the browser. If you delete, edit, or paste a button line,
+`:w` restores the original buttons and saves your other edits. The plugin tells
+you when it makes a repair. Button examples inside fenced code stay as text.
 
 - Open a page in the current window, a right split (side), or a centered float (center).
   Use `:close` to dismiss a split or float. External links ask before launching.

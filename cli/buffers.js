@@ -1,6 +1,48 @@
 import { createHash } from 'node:crypto'
+import { diffArrays } from 'diff'
 import { press } from './buttons.js'
+import { buttonLine } from './markdown.js'
 import { open, prepare } from './notebook.js'
+
+// Match generated controls separately from identical text in code examples.
+// Restore missing buttons at their offsets within each changed run of lines.
+function repairButtons(original, input, buttons) {
+  if (!input.trim() || (!buttons.length && !input.includes('▶'))) return input
+  const split = text => text.match(/^(---\n[\s\S]*?\n---\n)?([\s\S]*)$/)
+  const [, header = '', body] = split(input)
+  const [, oldHeader = '', oldBody] = split(original)
+  const first = oldHeader.split('\n').length
+  const generated = new Set(buttons.map(b => b.line - first))
+  const before = oldBody.split('\n').map((text, i) => ({ text, button: generated.has(i) }))
+  let fence
+  const after = body.split('\n').map(text => {
+    const button = !fence && buttonLine(text)
+    if (fence) {
+      if (text.trimEnd() === fence) fence = undefined
+    } else fence = text.match(/^(`{3,})\s*([^`\s]*)\s*$/)?.[1]
+    return { text, button }
+  })
+  const parts = diffArrays(before, after, {
+    comparator: (a, b) => a.text === b.text && a.button === b.button
+  })
+  const result = []
+  let removed = []
+  for (const part of parts) {
+    if (part.removed) {
+      removed = part.value
+      continue
+    }
+    const kept = part.added ? part.value.filter(line => !line.button) : []
+    removed.forEach((line, index) => {
+      if (line.button) kept.splice(index, 0, line)
+    })
+    result.push(...kept)
+    removed = []
+    if (!part.added) result.push(...part.value)
+  }
+  result.push(...removed.filter(line => line.button))
+  return header + result.map(line => line.text).join('\n')
+}
 
 // Rebuild the draft against the latest file on every request. Unrelated pages
 // may change freely, but edits to this page or its projected rows require review.
@@ -17,8 +59,15 @@ function buffer(book, { id, seed, input, base }) {
   const version = createHash('sha256').update(JSON.stringify([page, schema, editor.text])).digest('hex')
   if (input !== undefined) {
     if (version !== base) throw Error('Page changed on disk. Use :OffidiaDiff to compare before saving')
-    const written = editor.write(input)
-    if (written) return buffer(book, { id })
+    const corrected = repairButtons(editor.text, input, buttons)
+    const repaired = corrected !== input || (!input.trim() && buttons.length > 0)
+    try {
+      const written = editor.write(corrected)
+      if (written || repaired) return { ...buffer(book, { id }), repaired }
+    } catch (error) {
+      if (corrected !== input) return { corrected, saveError: error.message }
+      throw error
+    }
   }
   return { text: editor.text, version, title: page.title, buttons }
 }
